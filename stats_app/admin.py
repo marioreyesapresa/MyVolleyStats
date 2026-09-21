@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Equipo, Jugadora, Partido, RegistroEstadistica, RotacionSet, NotaPartido, LineupPreset, Convocatoria, ConvocatoriaJugadora
+from .models import Equipo, Jugadora, Partido, RegistroEstadistica, RotacionSet, NotaPartido, LineupPreset, Convocatoria, ConvocatoriaJugadora, SesionAsistencia, AsistenciaJugadora
 
 @admin.register(Equipo)
 class EquipoAdmin(admin.ModelAdmin):
@@ -57,3 +57,16 @@ class ConvocatoriaAdmin(admin.ModelAdmin):
 class ConvocatoriaJugadoraAdmin(admin.ModelAdmin):
     list_display = ('convocatoria', 'jugadora', 'convocada', 'motivo_baja')
     list_filter = ('convocada', 'motivo_baja')
+
+
+@admin.register(SesionAsistencia)
+class SesionAsistenciaAdmin(admin.ModelAdmin):
+    list_display = ('equipo', 'fecha', 'actualizado_en')
+    list_filter = ('equipo',)
+    search_fields = ('equipo__nombre',)
+
+
+@admin.register(AsistenciaJugadora)
+class AsistenciaJugadoraAdmin(admin.ModelAdmin):
+    list_display = ('sesion', 'jugadora', 'presente', 'aviso', 'nota')
+    list_filter = ('presente', 'aviso')

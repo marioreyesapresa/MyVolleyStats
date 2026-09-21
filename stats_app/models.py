@@ -341,3 +341,69 @@ class ConvocatoriaJugadora(models.Model):
                 name='uniq_convocatoria_jugadora',
             ),
         ]
+
+
+class SesionAsistencia(models.Model):
+    """Pasa lista de un día de entreno. No se crea hasta que se guarda."""
+
+    equipo = models.ForeignKey(
+        Equipo, on_delete=models.CASCADE, related_name='sesiones_asistencia',
+        verbose_name="Equipo",
+    )
+    fecha = models.DateField(verbose_name="Fecha")
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Asistencia {self.equipo} · {self.fecha}"
+
+    class Meta:
+        verbose_name = "Sesión de asistencia"
+        verbose_name_plural = "Sesiones de asistencia"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['equipo', 'fecha'],
+                name='uniq_asistencia_equipo_fecha',
+            ),
+        ]
+        ordering = ['-fecha']
+
+
+class AsistenciaJugadora(models.Model):
+    """Presente o falta en una sesión, con aviso y nota si no está."""
+
+    class Aviso(models.TextChoices):
+        AVISO = 'AVISO', 'Avisó'
+        NO_AVISO = 'NO_AVISO', 'No avisó'
+
+    sesion = models.ForeignKey(
+        SesionAsistencia, on_delete=models.CASCADE, related_name='lineas',
+        verbose_name="Sesión",
+    )
+    jugadora = models.ForeignKey(
+        Jugadora, on_delete=models.CASCADE, related_name='lineas_asistencia',
+        verbose_name="Jugadora",
+    )
+    presente = models.BooleanField(default=True, verbose_name="Presente")
+    aviso = models.CharField(
+        max_length=12, choices=Aviso.choices, blank=True, null=True,
+        verbose_name="Aviso",
+    )
+    nota = models.CharField(max_length=160, blank=True, default='', verbose_name="Nota")
+
+    def __str__(self):
+        if self.presente:
+            estado = 'Presente'
+        else:
+            estado = self.get_aviso_display() or 'Falta'
+        return f"{self.jugadora} · {estado}"
+
+    class Meta:
+        verbose_name = "Asistencia de jugadora"
+        verbose_name_plural = "Asistencias de jugadoras"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sesion', 'jugadora'],
+                name='uniq_asistencia_sesion_jugadora',
+            ),
+        ]

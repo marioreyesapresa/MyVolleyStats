@@ -12,6 +12,7 @@ from ..security import AuditoriaAccesoMixin, log_intento_acceso_no_autorizado
 from ..services.reporting import marcador_resumen
 from ..services.temporada import stats_jugadora_temporada
 from ..services.convocatoria import stats_convocatorias_jugadora
+from ..services.asistencia import stats_asistencia_jugadora
 from ..services.plantilla_csv import (
     MAX_BYTES,
     aplicar_plantilla,
@@ -201,6 +202,7 @@ class JugadoraDetailView(LoginRequiredMixin, AuditoriaAccesoMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context['temporada'] = stats_jugadora_temporada(self.object)
         context['convocatorias'] = stats_convocatorias_jugadora(self.object)
+        context['asistencia'] = stats_asistencia_jugadora(self.object)
         return context
 
 

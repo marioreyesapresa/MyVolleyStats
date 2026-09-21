@@ -1,0 +1,304 @@
+{% extends 'stats_app/base_voley.html' %}
+
+{% block title %}Asistencia{% if equipo %} · {{ equipo.nombre }}{% endif %} | MyVolleyStats{% endblock %}
+{% block header_title %}Asistencia{% endblock %}
+
+{% block content %}
+<div class="space-y-6 animate-fade-in max-w-3xl" id="asistencia-app">
+
+    {% if not equipos %}
+    <section class="bg-card border border-slate-800 rounded-2xl p-10 text-center">
+        <p class="text-lg font-bold text-white mb-1">No hay equipo</p>
+        <p class="text-base text-slate-400 max-w-md mx-auto">
+            Crea un equipo para pasar lista de los entrenos.
+        </p>
+        <a href="{% url 'stats_app:equipo_nuevo' %}"
+           class="inline-flex mt-5 px-4 py-2.5 bg-accent text-white font-semibold text-sm rounded-xl">
+            Nuevo equipo
+        </a>
+    </section>
+    {% else %}
+
+    <div class="flex flex-col gap-4">
+        {% if equipos|length > 1 %}
+        <div class="flex flex-wrap gap-2">
+            {% for eq in equipos %}
+            <a href="{% url 'stats_app:asistencia_dia' eq.id fecha|date:'Y-m-d' %}"
+               class="px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all {% if eq.id == equipo.id %}bg-accent text-white border-transparent{% else %}bg-elevated text-slate-300 border-slate-700 hover:border-slate-500{% endif %}">
+                {{ eq.nombre }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-accent">
+                    {% if es_hoy %}Hoy{% else %}{{ fecha|date:"l" }}{% endif %}
+                </p>
+                <h2 class="text-2xl font-bold text-white tracking-tight mt-1">
+                    {{ fecha|date:"j \d\e F" }}
+                </h2>
+                <p class="text-base text-slate-400 mt-1">{{ equipo.nombre }}</p>
+            </div>
+            <div class="text-right flex-shrink-0">
+                <p id="cupo-presentes" class="text-3xl font-bold text-white tabular-nums leading-none">0/0</p>
+                <p class="text-xs font-semibold text-slate-500 mt-1 uppercase tracking-wide">Presentes</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="{% url 'stats_app:asistencia_dia' equipo.id ayer %}"
+               class="w-11 h-11 rounded-xl bg-elevated border border-slate-700 text-white flex items-center justify-center active:scale-95"
+               aria-label="Día anterior">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </a>
+            <div class="flex-1 grid grid-cols-7 gap-1">
+                {% for dia in semana %}
+                <a href="{% url 'stats_app:asistencia_dia' equipo.id dia.fecha|date:'Y-m-d' %}"
+                   class="relative flex flex-col items-center justify-center min-h-[3.25rem] rounded-xl border text-center {% if dia.es_activa %}bg-accent text-white border-transparent{% elif dia.es_hoy %}bg-elevated text-white border-accent{% else %}bg-card text-slate-300 border-slate-800{% endif %}">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide {% if dia.es_activa %}text-white/80{% else %}text-slate-500{% endif %}">{{ dia.etiqueta }}</span>
+                    <span class="text-sm font-bold tabular-nums">{{ dia.numero }}</span>
+                    {% if dia.tiene_lista %}
+                    <span class="absolute bottom-1 w-1 h-1 rounded-full {% if dia.es_activa %}bg-white{% else %}bg-accent{% endif %}"></span>
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            <a href="{% url 'stats_app:asistencia_dia' equipo.id manana %}"
+               class="w-11 h-11 rounded-xl bg-elevated border border-slate-700 text-white flex items-center justify-center active:scale-95"
+               aria-label="Día siguiente">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </a>
+        </div>
+    </div>
+
+    {% if not lineas %}
+    <section class="bg-card border border-slate-800 rounded-2xl p-10 text-center">
+        <p class="text-lg font-bold text-white mb-1">No hay plantilla</p>
+        <p class="text-base text-slate-400 max-w-md mx-auto">
+            Añade jugadoras al equipo para pasar lista.
+        </p>
+        <a href="{% url 'stats_app:equipos_list' %}"
+           class="inline-flex mt-5 px-4 py-2.5 bg-elevated text-white border border-slate-700 font-semibold text-sm rounded-xl">
+            Ir a equipos
+        </a>
+    </section>
+    {% else %}
+
+    {% if recientes %}
+    <div class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        {% for sesion in recientes %}
+        <a href="{% url 'stats_app:asistencia_dia' equipo.id sesion.fecha|date:'Y-m-d' %}"
+           class="flex-shrink-0 px-3 py-2 rounded-xl border text-sm {% if sesion.fecha == fecha %}bg-elevated border-accent text-white{% else %}bg-card border-slate-800 text-slate-300{% endif %}">
+            <span class="font-semibold">{{ sesion.fecha|date:"j M" }}</span>
+            <span class="text-slate-500 tabular-nums ml-1">{{ sesion.presentes }}/{{ sesion.total }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="flex flex-wrap gap-2">
+        <button type="button" id="btn-vinieron-todas"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-accent text-white font-semibold text-sm rounded-xl active:scale-95">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            Vinieron todas
+        </button>
+        {% if tiene_lista %}
+        <p class="self-center text-sm text-slate-500">Lista guardada</p>
+        {% endif %}
+    </div>
+
+    <form method="post" id="form-asistencia" class="space-y-3">
+        {% csrf_token %}
+        <input type="hidden" name="lineas" id="input-lineas" value="[]">
+
+        <div class="space-y-3" id="lista-asistencia">
+            {% for linea in lineas %}
+            <article class="asistencia-fila bg-card border border-slate-800 rounded-2xl p-4"
+                     data-jugadora-id="{{ linea.jugadora.id }}"
+                     data-presente="{% if linea.presente %}1{% else %}0{% endif %}"
+                     data-aviso="{{ linea.aviso|default:'' }}"
+                     data-nota="{{ linea.nota|default:''|escape }}">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-white truncate">
+                            {% if linea.jugadora.dorsal %}<span class="text-accent tabular-nums">#{{ linea.jugadora.dorsal }}</span>{% endif %}
+                            {{ linea.jugadora.nombre }} {{ linea.jugadora.apellidos }}
+                        </p>
+                        <p class="text-sm text-slate-500">
+                            {% if linea.jugadora.posicion %}{{ linea.jugadora.get_posicion_display }}{% else %}Sin posición{% endif %}
+                        </p>
+                    </div>
+                    <div class="flex rounded-xl overflow-hidden border border-slate-700 flex-shrink-0">
+                        <button type="button" class="btn-presente min-h-[2.75rem] px-4 text-sm font-semibold">Presente</button>
+                        <button type="button" class="btn-falta min-h-[2.75rem] px-4 text-sm font-semibold">Falta</button>
+                    </div>
+                </div>
+                <div class="falta-wrap mt-3 {% if linea.presente %}hidden{% endif %} space-y-3">
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-2">¿Avisó?</p>
+                        <div class="flex flex-wrap gap-2">
+                            {% for codigo, etiqueta in avisos %}
+                            <button type="button"
+                                    class="chip-aviso min-h-[2.5rem] px-3 rounded-xl border text-sm font-medium"
+                                    data-aviso="{{ codigo }}">{{ etiqueta }}</button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-2">Nota</p>
+                        <div class="flex flex-wrap gap-2 mb-2">
+                            {% for atajo in atajos %}
+                            <button type="button"
+                                    class="chip-atajo min-h-[2.25rem] px-3 rounded-xl border border-slate-700 bg-elevated text-slate-300 text-sm font-medium"
+                                    data-atajo="{{ atajo }}">{{ atajo }}</button>
+                            {% endfor %}
+                        </div>
+                        <input type="text" class="input-nota w-full rounded-xl bg-elevated border border-slate-700 text-white text-sm px-3 py-2.5 placeholder:text-slate-500"
+                               maxlength="160" placeholder="Médico, cole, lo que haga falta…"
+                               value="{{ linea.nota|default:'' }}">
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <div class="sticky bottom-4 flex flex-col sm:flex-row justify-end gap-2 pt-2">
+            <button type="submit"
+                    class="inline-flex items-center justify-center px-5 py-3 bg-accent text-white font-semibold text-base rounded-xl active:scale-95 shadow-lg">
+                Guardar lista
+            </button>
+        </div>
+    </form>
+    {% endif %}
+    {% endif %}
+</div>
+
+{% if lineas %}
+<script>
+(function () {
+    const filas = () => Array.from(document.querySelectorAll('.asistencia-fila'));
+    const cupo = document.getElementById('cupo-presentes');
+    const input = document.getElementById('input-lineas');
+    const form = document.getElementById('form-asistencia');
+
+    function pintarFila(fila) {
+        const ok = fila.dataset.presente === '1';
+        const aviso = fila.dataset.aviso || '';
+        const btnP = fila.querySelector('.btn-presente');
+        const btnF = fila.querySelector('.btn-falta');
+        const wrap = fila.querySelector('.falta-wrap');
+        btnP.className = 'btn-presente min-h-[2.75rem] px-4 text-sm font-semibold ' + (ok
+            ? 'bg-accent text-white'
+            : 'bg-elevated text-slate-300');
+        btnF.className = 'btn-falta min-h-[2.75rem] px-4 text-sm font-semibold ' + (!ok
+            ? 'bg-rose-600 text-white'
+            : 'bg-elevated text-slate-300');
+        wrap.classList.toggle('hidden', ok);
+        fila.classList.toggle('border-rose-500/30', !ok);
+        fila.querySelectorAll('.chip-aviso').forEach(chip => {
+            const on = !ok && chip.dataset.aviso === aviso;
+            chip.className = 'chip-aviso min-h-[2.5rem] px-3 rounded-xl border text-sm font-medium ' + (on
+                ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
+                : 'bg-elevated text-slate-300 border-slate-700');
+        });
+        const nota = fila.querySelector('.input-nota');
+        if (nota && nota.value !== (fila.dataset.nota || '')) {
+            if (document.activeElement !== nota) nota.value = fila.dataset.nota || '';
+        }
+        fila.querySelectorAll('.chip-atajo').forEach(chip => {
+            const on = !ok && (fila.dataset.nota || '') === chip.dataset.atajo;
+            chip.className = 'chip-atajo min-h-[2.25rem] px-3 rounded-xl border text-sm font-medium ' + (on
+                ? 'bg-white/10 text-white border-slate-500'
+                : 'bg-elevated text-slate-300 border-slate-700');
+        });
+    }
+
+    function serializar() {
+        return filas().map(fila => ({
+            jugadora_id: Number(fila.dataset.jugadoraId),
+            presente: fila.dataset.presente === '1',
+            aviso: fila.dataset.presente === '1' ? null : (fila.dataset.aviso || null),
+            nota: fila.dataset.presente === '1' ? '' : (fila.dataset.nota || ''),
+        }));
+    }
+
+    function actualizarCupo() {
+        const total = filas().length;
+        const n = filas().filter(f => f.dataset.presente === '1').length;
+        if (cupo) cupo.textContent = `${n}/${total}`;
+    }
+
+    function marcarTodasPresentes() {
+        filas().forEach(fila => {
+            fila.dataset.presente = '1';
+            fila.dataset.aviso = '';
+            fila.dataset.nota = '';
+            const nota = fila.querySelector('.input-nota');
+            if (nota) nota.value = '';
+            pintarFila(fila);
+        });
+        actualizarCupo();
+    }
+
+    filas().forEach(fila => {
+        pintarFila(fila);
+        fila.querySelector('.btn-presente').addEventListener('click', () => {
+            fila.dataset.presente = '1';
+            fila.dataset.aviso = '';
+            fila.dataset.nota = '';
+            const nota = fila.querySelector('.input-nota');
+            if (nota) nota.value = '';
+            pintarFila(fila);
+            actualizarCupo();
+        });
+        fila.querySelector('.btn-falta').addEventListener('click', () => {
+            fila.dataset.presente = '0';
+            pintarFila(fila);
+            actualizarCupo();
+        });
+        fila.querySelectorAll('.chip-aviso').forEach(chip => {
+            chip.addEventListener('click', () => {
+                fila.dataset.presente = '0';
+                fila.dataset.aviso = chip.dataset.aviso;
+                pintarFila(fila);
+                actualizarCupo();
+            });
+        });
+        fila.querySelectorAll('.chip-atajo').forEach(chip => {
+            chip.addEventListener('click', () => {
+                fila.dataset.presente = '0';
+                fila.dataset.nota = chip.dataset.atajo;
+                const nota = fila.querySelector('.input-nota');
+                if (nota) nota.value = chip.dataset.atajo;
+                pintarFila(fila);
+                actualizarCupo();
+            });
+        });
+        const nota = fila.querySelector('.input-nota');
+        if (nota) {
+            nota.addEventListener('input', () => {
+                fila.dataset.nota = nota.value;
+                pintarFila(fila);
+            });
+        }
+    });
+    actualizarCupo();
+
+    document.getElementById('btn-vinieron-todas').addEventListener('click', marcarTodasPresentes);
+
+    form.addEventListener('submit', (ev) => {
+        const lineas = serializar();
+        const sinAviso = lineas.find(l => !l.presente && !l.aviso);
+        if (sinAviso) {
+            ev.preventDefault();
+            alert('Marca si avisó o no en cada falta.');
+            return;
+        }
+        input.value = JSON.stringify(lineas);
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

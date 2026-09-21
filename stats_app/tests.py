@@ -24,7 +24,7 @@ from django.utils import timezone
 
 from .db_utils import reintentar_en_error_transitorio
 from .forms import RegistrarAccionForm, RegistrarCambioForm, EliminarAccionForm
-from .models import Equipo, Jugadora, Partido, RegistroEstadistica, RotacionSet, NotaPartido, LineupPreset, Convocatoria
+from .models import Equipo, Jugadora, Partido, RegistroEstadistica, RotacionSet, NotaPartido, LineupPreset, Convocatoria, SesionAsistencia
 from .security import RateLimitMiddleware
 from .services.reporting import (
     build_full_report,
@@ -55,6 +55,11 @@ from .services.convocatoria import (
     stats_convocatorias_jugadora,
     texto_whatsapp,
     ConvocatoriaInvalida,
+)
+from .services.asistencia import (
+    guardar_asistencia,
+    stats_asistencia_jugadora,
+    AsistenciaInvalida,
 )
 from .services.plantilla_csv import (
     normalizar_posicion,
@@ -135,6 +140,12 @@ class AislamientoEntrenadorTests(TestCase):
     def test_convocatoria_partido_ajeno_da_404(self):
         self.login_a()
         response = self.client.get(reverse('stats_app:partido_convocatoria', args=[self.partido_b.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_asistencia_equipo_ajeno_da_404(self):
+        self.login_a()
+        hoy = timezone.localdate().isoformat()
+        response = self.client.get(reverse('stats_app:asistencia_dia', args=[self.equipo_b.pk, hoy]))
         self.assertEqual(response.status_code, 404)
 
     # ── Modo partido y estadísticas ──────────────────────────────────────
@@ -3164,6 +3175,85 @@ class ConvocatoriaTests(TestCase):
             guardar_convocatoria(self.partido, [
                 {'jugadora_id': self.jugadora.id, 'convocada': True},
                 {'jugadora_id': self.otra.id, 'convocada': False},
+            ])
+
+
+class AsistenciaTests(TestCase):
+    """Pasa lista de entreno: no se crea el día hasta guardar."""
+
+    def setUp(self):
+        cache.clear()
+        self.coach, self.equipo, self.jugadora, self.partido = _crear_entrenador_con_partido(
+            'coach_asistencia'
+        )
+        self.client.login(username='coach_asistencia', password='pass12345')
+        self.otra = Jugadora.objects.create(
+            equipo=self.equipo, nombre='Nora', apellidos='Banquillo', dorsal=11,
+            posicion='CENTRAL',
+        )
+        self.hoy = timezone.localdate()
+        self.url = reverse('stats_app:asistencia_dia', args=[self.equipo.pk, self.hoy.isoformat()])
+
+    def test_menu_y_hoy_sin_crear_sesion(self):
+        menu = self.client.get(reverse('stats_app:dashboard'))
+        self.assertContains(menu, 'Asistencia')
+        self.assertContains(menu, reverse('stats_app:asistencia'))
+
+        landing = self.client.get(reverse('stats_app:asistencia'))
+        self.assertEqual(landing.status_code, 302)
+        self.assertEqual(landing.url, self.url)
+
+        pantalla = self.client.get(self.url)
+        self.assertEqual(pantalla.status_code, 200)
+        self.assertContains(pantalla, 'Vinieron todas')
+        self.assertContains(pantalla, 'Presente')
+        self.assertContains(pantalla, 'Avisó')
+        self.assertFalse(SesionAsistencia.objects.filter(equipo=self.equipo).exists())
+
+    def test_falta_sin_aviso_no_guarda(self):
+        malo = self.client.post(self.url, {'lineas': json.dumps([
+            {'jugadora_id': self.jugadora.id, 'presente': True, 'aviso': None, 'nota': ''},
+            {'jugadora_id': self.otra.id, 'presente': False, 'aviso': None, 'nota': ''},
+        ])})
+        self.assertEqual(malo.status_code, 200)
+        self.assertFalse(SesionAsistencia.objects.filter(equipo=self.equipo).exists())
+        self.assertContains(malo, 'Marca si avisó')
+
+    def test_guardar_con_falta_avisada_y_nota(self):
+        ok = self.client.post(self.url, {'lineas': json.dumps([
+            {'jugadora_id': self.jugadora.id, 'presente': True, 'aviso': None, 'nota': ''},
+            {
+                'jugadora_id': self.otra.id,
+                'presente': False,
+                'aviso': 'AVISO',
+                'nota': 'Médico',
+            },
+        ])}, follow=True)
+        self.assertEqual(ok.status_code, 200)
+        sesion = SesionAsistencia.objects.get(equipo=self.equipo, fecha=self.hoy)
+        self.assertEqual(sesion.lineas.count(), 2)
+        self.assertTrue(sesion.lineas.get(jugadora=self.jugadora).presente)
+        baja = sesion.lineas.get(jugadora=self.otra)
+        self.assertFalse(baja.presente)
+        self.assertEqual(baja.aviso, 'AVISO')
+        self.assertEqual(baja.nota, 'Médico')
+        self.assertContains(ok, 'Lista del día guardada')
+
+        ficha = self.client.get(reverse('stats_app:jugadora_ficha', args=[self.otra.pk]))
+        self.assertContains(ficha, '0 / 1')
+        self.assertContains(ficha, 'Asistencia a entreno')
+
+        stats = stats_asistencia_jugadora(self.otra)
+        self.assertEqual(stats.sesiones, 1)
+        self.assertEqual(stats.presentes, 0)
+        self.assertEqual(stats.faltas, 1)
+        self.assertEqual(stats.no_aviso, 0)
+
+    def test_servicio_exige_aviso(self):
+        with self.assertRaises(AsistenciaInvalida):
+            guardar_asistencia(self.equipo, self.hoy, [
+                {'jugadora_id': self.jugadora.id, 'presente': True},
+                {'jugadora_id': self.otra.id, 'presente': False},
             ])
 
 

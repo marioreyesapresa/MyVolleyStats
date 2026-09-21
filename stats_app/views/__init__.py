@@ -14,6 +14,7 @@ from .informes import (
 )
 from .telemetry import ClientErrorAPI
 from .convocatorias import ConvocatoriaPartidoView
+from .asistencia import AsistenciaHoyView
 from .administracion import (
     ConfiguracionView, DashboardView,
     EquipoCreateView, EquipoUpdateView, EquipoDeleteView, EquipoListView,
