@@ -4505,6 +4505,19 @@
         return true;
     }
 
+    // Igual que reporting.py: solo saque, ataque y bloqueo en ++ (y el error
+    // rival) suman punto. Un ++ de recepción, colocación o defensa es calidad,
+    // no punto: no debe mover el marcador ni rotar el side-out.
+    const ACCIONES_PUNTO_LOCAL = ['SAQUE', 'ATAQUE', 'BLOQUEO'];
+
+    function esPuntoNuestroAccion(accion, calidad) {
+        return accion === 'ERROR_RIVAL' || (calidad === '++' && ACCIONES_PUNTO_LOCAL.includes(accion));
+    }
+
+    function esPuntoRivalAccion(accion, calidad) {
+        return accion === 'PUNTO_RIVAL' || accion === 'RED' || calidad === '--';
+    }
+
     // Register tactical action
     let registrarInFlight = false;
     async function registrar(accion, calidad, opts) {
@@ -4547,8 +4560,8 @@
         registrarInFlight = true;
 
         // Optimistic UI Score Update (alineado con reporting.py: RED = punto rival)
-        const esPuntoNuestro = (calidad === '++') || (accion === 'ERROR_RIVAL');
-        const esPuntoRival = (calidad === '--') || (accion === 'PUNTO_RIVAL') || (accion === 'RED');
+        const esPuntoNuestro = esPuntoNuestroAccion(accion, calidad);
+        const esPuntoRival = esPuntoRivalAccion(accion, calidad);
         const prevLocal = state.marcador.local;
         const prevRival = state.marcador.rival;
 
@@ -4606,8 +4619,8 @@
                 renderAvanzadoCourt();
             }
 
-            const esPuntoNuestroLocal = (calidad === '++') || (accion === 'ERROR_RIVAL');
-            const esPuntoRivalLocal = (calidad === '--') || (accion === 'PUNTO_RIVAL') || (accion === 'RED');
+            const esPuntoNuestroLocal = esPuntoNuestroAccion(accion, calidad);
+            const esPuntoRivalLocal = esPuntoRivalAccion(accion, calidad);
             const esAccionIntermedia = !esPuntoNuestroLocal && !esPuntoRivalLocal;
             const faseAntes = state.fase_actual;
             const saqueCentralActivo = state.tenemos_saque
@@ -4770,8 +4783,12 @@
         const hydrated = cronologico.map(data => {
             const calidad = data.calidad || '';
             const displayActionText = data.accion_texto || '';
-            const esPuntoLocal = (calidad === '++') || displayActionText.includes('Error del Rival');
-            const esPuntoRival = (calidad === '--') || displayActionText.includes('Punto del Rival') || displayActionText.includes('Red (punto rival)');
+            const esPuntoLocal = data.accion
+                ? esPuntoNuestroAccion(data.accion, calidad)
+                : (displayActionText.includes('Error del Rival') || (calidad === '++' && /saque|ataque|bloqueo/i.test(displayActionText)));
+            const esPuntoRival = data.accion
+                ? esPuntoRivalAccion(data.accion, calidad)
+                : ((calidad === '--') || displayActionText.includes('Punto del Rival') || displayActionText.includes('Red (punto rival)'));
             if (esPuntoLocal) runningLocal++;
             if (esPuntoRival) runningRival++;
 
@@ -4802,8 +4819,8 @@
         }
 
         const displayActionText = data.accion_texto || '';
-        const esPuntoLocal = (calidad === '++') || (accion === 'ERROR_RIVAL');
-        const esPuntoRival = (calidad === '--') || (accion === 'PUNTO_RIVAL') || (accion === 'RED');
+        const esPuntoLocal = esPuntoNuestroAccion(accion, calidad);
+        const esPuntoRival = esPuntoRivalAccion(accion, calidad);
         state.quickHistory.unshift({
             id: data.id,
             score: `${String(state.marcador.local).padStart(2, '0')}-${String(state.marcador.rival).padStart(2, '0')}`,
