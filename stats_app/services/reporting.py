@@ -153,13 +153,31 @@ def calc_set_score(partido, set_num):
     return max(0, local), max(0, rival)
 
 
+def limite_puntos_segun_sets(partido, sets_local, sets_rival):
+    """Tope del set que se está jugando, según los sets ya cerrados.
+
+    El set a 15 (o el que tenga configurado el partido) solo es el decisivo:
+    cuando ambos van a un set de ganar (2-2 si se gana a 3). El número que
+    pone la pizarra no basta: anotar en el botón 5 con el partido 1-1 sigue
+    siendo un set normal, a 25.
+    """
+    umbral = int(partido.sets_para_ganar or 3) - 1
+    if sets_local == umbral and sets_rival == umbral:
+        return partido.puntos_set_decisivo
+    return partido.puntos_por_set
+
+
+def _set_esta_cerrado(p_local, p_rival, limit):
+    return (p_local >= limit or p_rival >= limit) and abs(p_local - p_rival) >= 2
+
+
 def count_sets_won(partido):
     """Sets ganados por cada equipo según marcadores cerrados en BD."""
     sets_local = sets_rival = 0
-    for s in _rows_by_set(partido).keys():
+    for s in sorted(_rows_by_set(partido).keys()):
         p_l, p_r = calc_set_score(partido, s)
-        limit = partido.limite_puntos_set(s)
-        if (p_l >= limit or p_r >= limit) and abs(p_l - p_r) >= 2:
+        limit = limite_puntos_segun_sets(partido, sets_local, sets_rival)
+        if _set_esta_cerrado(p_l, p_r, limit):
             if p_l > p_r:
                 sets_local += 1
             else:
@@ -172,11 +190,16 @@ def detect_set_activo(partido):
     sets_nums = sorted(_rows_by_set(partido).keys())
     if not sets_nums:
         return 1
+    sets_local = sets_rival = 0
     for s in sets_nums:
         p_l, p_r = calc_set_score(partido, s)
-        limit = partido.limite_puntos_set(s)
-        if not ((p_l >= limit or p_r >= limit) and abs(p_l - p_r) >= 2):
+        limit = limite_puntos_segun_sets(partido, sets_local, sets_rival)
+        if not _set_esta_cerrado(p_l, p_r, limit):
             return s
+        if p_l > p_r:
+            sets_local += 1
+        else:
+            sets_rival += 1
     return max(sets_nums)
 
 

@@ -15,11 +15,13 @@ from ..forms import (
     EliminarAccionForm,
     ObtenerStatsSetForm,
     ConfigSetForm,
+    MoverSetForm,
     MAX_ROTACION_VOLEY,
     MAX_ROTACION_MINIVOLEY,
 )
 from ..db_utils import reintentar_en_error_transitorio
 from ..security import log_intento_acceso_no_autorizado, ocultar_detalle_interno
+from ..services.mover_set import MoverSetError, mover_estadisticas_de_set
 from ..services.temporada import stats_temporada_equipo
 from ..services.convocatoria import jugadoras_para_pizarra
 from ..services.reporting import (
@@ -725,6 +727,37 @@ class PartidoStatsAvanzadoView(LoginRequiredMixin, View):
             'tipo_informe': 'avanzado',
         }
         return render(request, self.template_name, context)
+
+class MoverSetAPI(LoginRequiredMixin, View):
+    """Pasa las estadísticas de un set a otro número, sin borrarlas.
+
+    Sirve cuando en la pizarra se tocó el set 5 y el tercer set quedó
+    guardado ahí. Cambiar el botón no mueve lo ya anotado.
+    """
+
+    @reintentar_en_error_transitorio()
+    def post(self, request, partido_id):
+        try:
+            partido = _partido_del_entrenador(request, partido_id)
+            data, error = _parsear_json(request)
+            if error:
+                return error
+            form = MoverSetForm(data)
+            if not form.is_valid():
+                return _form_invalido(form)
+            cd = form.cleaned_data
+            resultado = mover_estadisticas_de_set(partido, cd['origen'], cd['destino'])
+            return JsonResponse({'status': 'ok', **resultado})
+        except MoverSetError as e:
+            return JsonResponse({'status': 'error', 'mensaje': str(e)}, status=400)
+        except Http404:
+            raise
+        except (OperationalError, InterfaceError):
+            raise
+        except Exception as e:
+            logger.exception('Error inesperado en MoverSetAPI')
+            return JsonResponse({'status': 'error', 'mensaje': ocultar_detalle_interno(e)}, status=400)
+
 
 class FinalizarPartidoAPI(LoginRequiredMixin, View):
     @reintentar_en_error_transitorio()

@@ -41,6 +41,7 @@ from .services.reporting import (
     calc_racha,
     calc_racha_maxima,
     calc_set_score,
+    count_sets_won,
     marcador_resumen,
     merito_y_error_rival,
     zone_performance,
@@ -3255,5 +3256,89 @@ class AsistenciaTests(TestCase):
                 {'jugadora_id': self.jugadora.id, 'presente': True},
                 {'jugadora_id': self.otra.id, 'presente': False},
             ])
+
+
+class MoverSetYSetDecisivoTests(TestCase):
+    """Un toque en el set 5 de la pizarra guarda el tercer set con ese número.
+    Moverlo al 3 no borra acciones, y 15 puntos no cierran el partido si
+    el marcador de sets no es el del tie-break (2-2)."""
+
+    def setUp(self):
+        cache.clear()
+        self.coach, self.equipo, self.jugadora, self.partido = _crear_entrenador_con_partido('coach_mover')
+        self.client.login(username='coach_mover', password='pass12345')
+
+    def _puntos(self, set_n, nuestros, rivales):
+        for _ in range(nuestros):
+            RegistroEstadistica.objects.create(
+                partido=self.partido, jugadora=self.jugadora, tipo_fase='K1',
+                accion='ATAQUE', calidad='++', set_numero=set_n,
+            )
+        for _ in range(rivales):
+            RegistroEstadistica.objects.create(
+                partido=self.partido, jugadora=self.jugadora, tipo_fase='K1',
+                accion='ATAQUE', calidad='--', set_numero=set_n,
+            )
+
+    def test_mover_set_5_a_3_conserva_acciones_y_las_junta(self):
+        self._puntos(3, 2, 0)
+        self._puntos(5, 4, 1)
+        NotaPartido.objects.create(partido=self.partido, set_numero=5, texto='En el tercero')
+        RotacionSet.objects.create(
+            partido=self.partido, set_numero=5, es_inicial=True, pos1=self.jugadora,
+        )
+
+        response = self.client.post(
+            reverse('stats_app:api_mover_set', args=[self.partido.id]),
+            data=json.dumps({'origen': 5, 'destino': 3}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['acciones'], 5)
+        self.assertEqual(
+            RegistroEstadistica.objects.filter(partido=self.partido, set_numero=3).count(),
+            7,
+        )
+        self.assertEqual(
+            RegistroEstadistica.objects.filter(partido=self.partido, set_numero=5).count(),
+            0,
+        )
+        self.assertTrue(
+            NotaPartido.objects.filter(partido=self.partido, set_numero=3, texto='En el tercero').exists()
+        )
+        self.assertTrue(
+            RotacionSet.objects.filter(partido=self.partido, set_numero=3, es_inicial=True).exists()
+        )
+
+    def test_mover_set_vacio_no_borra_el_destino(self):
+        self._puntos(3, 1, 0)
+        response = self.client.post(
+            reverse('stats_app:api_mover_set', args=[self.partido.id]),
+            data=json.dumps({'origen': 5, 'destino': 3}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            RegistroEstadistica.objects.filter(partido=self.partido, set_numero=3).count(),
+            1,
+        )
+
+    def test_quince_puntos_en_set_5_no_cierran_si_el_partido_va_1_1(self):
+        self._puntos(1, 25, 18)
+        self._puntos(2, 20, 25)
+        self._puntos(5, 15, 10)
+        self.partido._reporting_rows_cache = None
+        self.partido._reporting_rows_by_set_cache = None
+        self.assertEqual(count_sets_won(self.partido), (1, 1))
+
+    def test_quince_puntos_si_cierran_el_set_cuando_va_2_2(self):
+        self._puntos(1, 25, 18)
+        self._puntos(2, 20, 25)
+        self._puntos(3, 25, 17)
+        self._puntos(4, 19, 25)
+        self._puntos(5, 15, 10)
+        self.partido._reporting_rows_cache = None
+        self.partido._reporting_rows_by_set_cache = None
+        self.assertEqual(count_sets_won(self.partido), (3, 2))
 
 

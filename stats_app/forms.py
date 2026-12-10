@@ -227,6 +227,13 @@ class ObtenerStatsSetForm(forms.Form):
     ligero = forms.BooleanField(required=False, initial=False)
 
 
+class MoverSetForm(forms.Form):
+    """Payload de POST /api/partido/<id>/mover-set/."""
+
+    origen = IdField(min_value=MIN_SET_NUMERO, max_value=MAX_SET_NUMERO)
+    destino = IdField(min_value=MIN_SET_NUMERO, max_value=MAX_SET_NUMERO)
+
+
 class ConfigSetForm(forms.Form):
     """Payload de POST /api/partido/<id>/config-set/.
 
