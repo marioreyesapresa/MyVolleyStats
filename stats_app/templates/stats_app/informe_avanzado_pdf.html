@@ -37,7 +37,7 @@
     <table>
         <thead>
             <tr>
-                <th class="left">Set</th><th>Marcador</th><th>Side-out %</th><th>Bkpt %</th>
+                <th class="left">Set</th><th>Marcador</th><th>Puntos ganados en K1 (side-out)</th><th>Puntos ganados en K0 (break)</th>
                 <th>Pts. Mérito</th><th>Pts. Err. Rival</th>
             </tr>
         </thead>
@@ -46,8 +46,8 @@
             <tr>
                 <td class="left">SET {{ s.set_num }}</td>
                 <td><strong>{{ s.score }}</strong></td>
-                <td>{% if s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
-                <td>{% if s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
+                <td>{% if s.k1_txt %}{{ s.k1_txt }}{% elif s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
+                <td>{% if s.k0_txt %}{{ s.k0_txt }}{% elif s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
                 <td>{{ s.puntos_merito }}</td>
                 <td>{{ s.puntos_err_rival }}</td>
             </tr>

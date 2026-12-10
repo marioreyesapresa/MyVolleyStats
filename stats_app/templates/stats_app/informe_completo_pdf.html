@@ -183,11 +183,11 @@
     <div class="legend" style="margin-top:0;margin-bottom:8px;border-top:none;padding-top:0;">
         <strong>Saldo</strong> = Puntos (++) − Errores (−−).
         <strong>Efic.% ataque</strong> = (puntos − errores) ÷ intentos.
-        <strong>Side-out %</strong> = % rallies ganados al recibir.
-        <strong>Breakpoint %</strong> = % rallies ganados al sacar.
-        <strong>Complejos K1/K2</strong> = ( ++ − −− ) ÷ total acciones del complejo.
+        <strong>Puntos ganados en K1 (side-out)</strong> = rallies ganados al recibir.
+        <strong>Puntos ganados en K0 (break)</strong> = rallies ganados al sacar.
+        <strong>Recepción positiva</strong> = ++ y + ÷ recepciones. No es el side-out.
         <strong>Zona %</strong> = eficacia ataque/bloqueo por zona.
-        <strong>Rotación K1/K2</strong> = % rallies ganados en esa rotación al recibir (K1) o sacar (K2).
+        <strong>Rotación</strong> = % rallies ganados en esa rotación al recibir (verde) o al sacar (azul).
         Verde = acierto · Rojo = error.
     </div>
 
@@ -197,9 +197,9 @@
             <tr>
                 <th class="left col-set">Set</th>
                 <th class="col-score">Marcador</th>
-                <th class="col-team left">{{ partido.equipo.nombre }}<br/><span style="font-weight:normal;">Side-out %</span></th>
-                <th class="col-team left">{{ partido.rival }}<br/><span style="font-weight:normal;">Side-out %</span></th>
-                <th class="col-efic">Breakpoint %</th>
+                <th class="col-team left">{{ partido.equipo.nombre }}<br/><span style="font-weight:normal;">Puntos ganados en K1 (side-out)</span></th>
+                <th class="col-team left">{{ partido.rival }}<br/><span style="font-weight:normal;">Puntos ganados en K1 (side-out)</span></th>
+                <th class="col-efic">Puntos ganados en K0 (break)</th>
                 <th class="col-efic">Pts. Mérito</th>
                 <th class="col-efic">Pts. Err. Rival</th>
                 <th colspan="3" class="hl-head">{{ destacadas.titulo }}</th>
@@ -211,9 +211,9 @@
                 <tr>
                     <td class="left">SET {{ s.set_num }}</td>
                     <td><strong>{{ s.score_local }} – {{ s.score_rival }}</strong></td>
-                    <td class="left">{% if s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
+                    <td class="left">{% if s.k1_txt %}{{ s.k1_txt }}{% elif s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
                     <td class="left">{% if s.rival_sideout_pct != None %}{{ s.rival_sideout_pct }}%{% else %}—{% endif %}</td>
-                    <td>{% if s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
+                    <td>{% if s.k0_txt %}{{ s.k0_txt }}{% elif s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
                     <td>{{ s.puntos_merito }}</td>
                     <td>{{ s.puntos_err_rival }}</td>
                     {% if forloop.first %}
@@ -315,8 +315,8 @@
     <div class="set-block">
         <div class="set-title">
             TOTAL PARTIDO — Sets {{ detalle_total.score }}
-            {% if detalle_total.sideout_pct != None %} · Side-out {{ detalle_total.sideout_pct }}%{% endif %}
-            · Complejos K1 {{ detalle_total.k1_efi }}% / K2 {{ detalle_total.k2_efi }}%
+            {% if detalle_total.k1.total %} · Puntos ganados en K1 (side-out) {{ detalle_total.k1.txt }}{% elif detalle_total.sideout_pct != None %} · Puntos ganados en K1 (side-out) {{ detalle_total.sideout_pct }}%{% endif %}
+            {% if detalle_total.k0.total %} · Puntos ganados en K0 (break) {{ detalle_total.k0.txt }}{% endif %}
         </div>
         <table class="detail">
             <thead>
@@ -422,8 +422,8 @@
     <div class="set-block">
         <div class="set-title">
             SET {{ set_data.set_num }} — Marcador {{ set_data.score }}
-            {% if set_data.sideout_pct != None %} · Side-out {{ set_data.sideout_pct }}%{% endif %}
-            · Complejos K1 {{ set_data.k1_efi }}% / K2 {{ set_data.k2_efi }}%
+            {% if set_data.k1.total %} · Puntos ganados en K1 (side-out) {{ set_data.k1.txt }}{% elif set_data.sideout_pct != None %} · Puntos ganados en K1 (side-out) {{ set_data.sideout_pct }}%{% endif %}
+            {% if set_data.k0.total %} · Puntos ganados en K0 (break) {{ set_data.k0.txt }}{% elif set_data.breakpoint_pct != None %} · Puntos ganados en K0 (break) {{ set_data.breakpoint_pct }}%{% endif %}
         </div>
         <table class="detail">
             <thead>
@@ -697,14 +697,14 @@
         {% endif %}
 
         <div class="section-title">Eficacia por Rotación — Set {{ set_data.set_num }}</div>
-        <p style="font-size:7px;color:#64748b;margin:0 0 4px;">K1 = % rallies ganados al recibir. K2 = % rallies ganados al sacar. Distinto de los complejos K1/K2 del encabezado.</p>
+        <p style="font-size:7px;color:#64748b;margin:0 0 4px;">Verde = % de rallies ganados al recibir. Azul = % de rallies ganados al sacar.</p>
         <table class="detail zona-table">
             <thead>
                 <tr>
                     <th class="left">Rotación</th>
                     <th>Acciones</th>
-                    <th>K1 Recep.+Ataque</th>
-                    <th>K2 Saque+Bloq.+Def.</th>
+                    <th>Al recibir</th>
+                    <th>Al sacar</th>
                 </tr>
             </thead>
             <tbody>

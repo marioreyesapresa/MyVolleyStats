@@ -292,24 +292,84 @@ def _phase_efficiency(rows, fases, acciones=None):
     return round(wins / total * 100, 1)
 
 
-def calc_sideout_pct(partido, set_num):
-    """% de side-out cuando recibimos (fases K1/K2)."""
-    rows = _rows_for(partido, set_num)
-    pct = _phase_efficiency(rows, ['K1', 'K2'])
-    if pct is not None:
-        return pct
-    rec = [r for r in rows if r['accion'] == 'RECEPCION']
-    total = len(rec)
-    if total == 0:
+def _pct_es(num, den):
+    """Porcentaje en castellano: 50 o 58,3. Sin dato si el denominador es 0."""
+    if not den:
         return None
-    positivos = sum(1 for r in rec if r['calidad'] in ('++', '+'))
-    return round(positivos / total * 100, 1)
+    pct = num / den * 100
+    rounded = round(pct, 1)
+    if abs(rounded - round(rounded)) < 0.05:
+        return str(int(round(rounded)))
+    return f'{rounded:.1f}'.replace('.', ',')
+
+
+def _frac_txt(ganados, total):
+    if not total:
+        return '—'
+    return f'{ganados}/{total} · {_pct_es(ganados, total)}%'
+
+
+def _phase_record(rows, fases):
+    """Rallies cerrados en esas fases: ganados, total y el texto con la cuenta."""
+    fases_set = set(fases)
+    phase_rows = [r for r in rows if r.get('tipo_fase') in fases_set]
+    ganados = sum(1 for r in phase_rows if _es_punto_local(r))
+    perdidos = sum(1 for r in phase_rows if _es_punto_rival(r))
+    total = ganados + perdidos
+    return {
+        'ganados': ganados,
+        'total': total,
+        'pct': round(ganados / total * 100, 1) if total else None,
+        'txt': _frac_txt(ganados, total) if total else '—',
+    }
+
+
+def registro_k1(partido, set_num):
+    """Puntos ganados al recibir (side-out).
+
+    El ataque que cierra ese rally suele quedar anotado en K2, porque la
+    recepción ya pasó la fase a transición. Por eso la cuenta incluye K1 y K2.
+    """
+    return _phase_record(_rows_for(partido, set_num), ['K1', 'K2'])
+
+
+def registro_k0(partido, set_num):
+    """Puntos ganados al sacar (break). Solo la fase K0."""
+    return _phase_record(_rows_for(partido, set_num), ['K0'])
+
+
+def frase_set(set_num, score, k1, k0, merito, err_rival, score_local=None):
+    """Una frase que se puede leer en el banquillo, con la cuenta al lado del %."""
+    if set_num:
+        partes = [f'Set {set_num}, {score}.']
+    else:
+        partes = [f'Partido {score}.']
+    if k1.get('total'):
+        partes.append(
+            'Puntos ganados en K1 (side-out): '
+            f"{k1['ganados']} de {k1['total']} ({_pct_es(k1['ganados'], k1['total'])}%)."
+        )
+    if k0.get('total'):
+        partes.append(
+            'Puntos ganados en K0 (break): '
+            f"{k0['ganados']} de {k0['total']} ({_pct_es(k0['ganados'], k0['total'])}%)."
+        )
+    if merito or err_rival:
+        if score_local is not None and merito + err_rival == score_local and score_local:
+            partes.append(f'De {score_local} puntos, {merito} son mérito y {err_rival} error del rival.')
+        else:
+            partes.append(f'Mérito {merito}, error del rival {err_rival}.')
+    return ' '.join(partes)
+
+
+def calc_sideout_pct(partido, set_num):
+    """% de puntos ganados al recibir (K1 y K2). Sin rallies cerrados, no hay %."""
+    return registro_k1(partido, set_num)['pct']
 
 
 def calc_breakpoint_pct(partido, set_num):
     """% de puntos ganados con nuestro saque (fase K0)."""
-    rows = _rows_for(partido, set_num)
-    return _phase_efficiency(rows, ['K0'])
+    return registro_k0(partido, set_num)['pct']
 
 
 def calc_rival_sideout_pct(partido, set_num):
@@ -464,14 +524,22 @@ def build_set_report(partido, set_num):
         if row:
             players.append(row)
     players.sort(key=lambda x: (-x['balance'], -x['puntos']))
+    k1 = registro_k1(partido, set_num)
+    k0 = registro_k0(partido, set_num)
+    merito, err_rival = merito_y_error_rival(partido, set_num)
+    score = f'{local}–{rival}'
     return {
         'set_num': set_num,
         'score_local': local,
         'score_rival': rival,
-        'score': f'{local}–{rival}',
+        'score': score,
         'sideout_pct': calc_sideout_pct(partido, set_num),
         'breakpoint_pct': calc_breakpoint_pct(partido, set_num),
         'rival_sideout_pct': calc_rival_sideout_pct(partido, set_num),
+        'k1': k1,
+        'k0': k0,
+        'frase': frase_set(set_num, score, k1, k0, merito, err_rival, local),
+        'lectura': lectura_equipo(rows_set),
         'jugadoras': players,
         'totales': _totals_row(players),
     }
@@ -625,12 +693,15 @@ def _leaders_from_players(players):
     if max_anot['ataque_kills'] > 0:
         max_anot_out = _player_destacado(max_anot, f"{max_anot['ataque_kills']} pts")
 
-    mejor_srv = max(players, key=lambda p: p['saque_aces'])
-    mejor_srv_out = None
-    if mejor_srv['saque_aces'] > 0:
-        aces = mejor_srv['saque_aces']
-        label = f"{aces} ace" if aces == 1 else f"{aces} aces"
-        mejor_srv_out = _player_destacado(mejor_srv, label)
+    mejor_srv_out, _ = _extremos_muestra(
+        players,
+        lambda p: p.get('saques') or 0,
+        lambda p: (p.get('saques') or 0) - (p.get('saque_err') or 0),
+        lambda p: (
+            f"{(p.get('saques') or 0) - (p.get('saque_err') or 0)}/{p.get('saques') or 0}"
+            f" · {p.get('saque_aces', 0)} aces, {p.get('saque_err', 0)} err"
+        ),
+    )
 
     return {
         'estrella': estrella_out,
@@ -649,81 +720,118 @@ def _peor_errores(players, key_err, min_err=1):
     return _player_destacado(worst, label)
 
 
+# Por debajo de esto un % no nombra a nadie: 1 de 1 no es una lectura.
+MIN_INTENTOS_NOMBRE = 5
+# "A mejorar" solo si queda claramente por debajo del equipo, no por ser la segunda.
+MARGEN_PEOR = 0.15
+
+
+def _wilson_lower(ok, n, z=1.96):
+    """Límite inferior del porcentaje. 12/13 queda por encima de 1/1 y de 5/5.
+
+    Un 100% con un solo intento casi no dice nada; el mismo acierto repetido
+    doce veces sí. Por eso no se ordena por el porcentaje pelado.
+    """
+    if not n or ok is None:
+        return None
+    phat = max(0.0, min(1.0, ok / n))
+    z2 = z * z
+    denom = 1 + z2 / n
+    center = (phat + z2 / (2 * n)) / denom
+    margin = (z / denom) * (phat * (1 - phat) / n + z2 / (4 * n * n)) ** 0.5
+    return center - margin
+
+
+def _extremos_muestra(players, n_fn, ok_fn, detalle_fn):
+    """Mejor = quien lo ha hecho bien y muchas veces. A mejorar = quien, con
+    muestra, está claramente por debajo del equipo. Nunca es la misma."""
+    equipo_ok = sum(ok_fn(p) or 0 for p in players)
+    equipo_n = sum(n_fn(p) or 0 for p in players)
+    equipo_rate = equipo_ok / equipo_n if equipo_n else None
+    ranked = []
+    for p in players:
+        n = n_fn(p) or 0
+        if n < MIN_INTENTOS_NOMBRE:
+            continue
+        ok = ok_fn(p) or 0
+        cota = _wilson_lower(ok, n)
+        if cota is None:
+            continue
+        ranked.append((cota, ok / n, p))
+    if not ranked:
+        return None, None
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    mejor_p = ranked[0][2]
+    mejor = _player_destacado(mejor_p, detalle_fn(mejor_p))
+    peor = None
+    if len(ranked) > 1 and equipo_rate is not None:
+        peor_rate, _, peor_p = min(ranked, key=lambda item: item[1])
+        if peor_p.get('id') != mejor_p.get('id') and peor_rate <= equipo_rate - MARGEN_PEOR:
+            peor = _player_destacado(peor_p, detalle_fn(peor_p))
+    return mejor, peor
+
+
 def _destacados_from_players(players, min_ataques=3):
-    """Cara y cruz por fundamento (ataque, recepción, saque, bloqueo, defensa)."""
-    mejor_ataque = None
-    with_kills = [p for p in players if p['ataque_kills'] > 0]
-    max_kills = max(with_kills, key=lambda p: p['ataque_kills']) if with_kills else None
-    candidatas_eff = [
-        p for p in players
-        if p['ataque_swings'] >= min_ataques and p.get('ataque_pct') is not None
-    ]
-    best_eff = max(candidatas_eff, key=lambda p: p['ataque_pct']) if candidatas_eff else None
+    """Cara y cruz por fundamento.
 
-    if max_kills and (
-        not best_eff
-        or max_kills['ataque_kills'] > best_eff['ataque_kills']
-        or (
-            max_kills['ataque_kills'] == best_eff['ataque_kills']
-            and (max_kills.get('ataque_pct') or -1) >= (best_eff.get('ataque_pct') or -1)
-        )
-    ):
-        mejor_ataque = _player_destacado(max_kills, f"{max_kills['ataque_kills']} pts")
-    elif best_eff:
-        pct = round(best_eff['ataque_pct'] * 100)
-        mejor_ataque = _player_destacado(
-            best_eff,
-            f"{pct}% ({best_eff['ataque_kills']}/{best_eff['ataque_err']})",
-        )
+    min_ataques se conserva por compatibilidad de la firma; el mínimo real
+    para nombrar a alguien es MIN_INTENTOS_NOMBRE.
+    """
+    del min_ataques
 
-    peor_ataque = _peor_errores(players, 'ataque_err')
+    def _ataque_detalle(p):
+        return f"{p['ataque_kills']}/{p['ataque_swings']} puntos · {p['ataque_err']} err"
 
-    mejor_recepcion = _mejor_fundamento_volumen_min_eficacia(
+    mejor_ataque, peor_ataque = _extremos_muestra(
         players,
-        volumen_fn=lambda p: p.get('recepciones') or 0,
-        eficacia_fn=_eficacia_recepcion,
-        detalle_fn=lambda p: (
-            f"{p.get('recepciones', 0)} rec · {round(_eficacia_recepcion(p) * 100)}%"
-            f" · {p.get('recepcion_err', 0)} err"
-        ),
+        lambda p: p.get('ataque_swings') or 0,
+        lambda p: p.get('ataque_kills') or 0,
+        _ataque_detalle,
     )
 
-    mejor_saque = None
-    with_aces = [p for p in players if p['saque_aces'] > 0]
-    if with_aces:
-        top = max(with_aces, key=lambda p: p['saque_aces'])
-        aces = top['saque_aces']
-        label = f"{aces} ace" if aces == 1 else f"{aces} aces"
-        mejor_saque = _player_destacado(top, label)
-
-    peor_saque = _peor_errores(players, 'saque_err', min_err=2)
-
-    mejor_bloqueo = None
-    with_blo = [p for p in players if (p.get('bloqueo_pts') or 0) > 0 or (p.get('bloqueo_toques') or 0) > 0]
-    if with_blo:
-        top = max(with_blo, key=lambda p: (p.get('bloqueo_pts') or 0, p.get('bloqueo_toques') or 0))
-        if top.get('bloqueo_pts', 0) > 0:
-            detalle = f"{top['bloqueo_pts']} pts"
-        else:
-            detalle = f"{top['bloqueo_toques']} toques"
-        mejor_bloqueo = _player_destacado(top, detalle)
-
-    mejor_defensa = _mejor_fundamento_volumen_min_eficacia(
+    mejor_recepcion, peor_recepcion = _extremos_muestra(
         players,
-        volumen_fn=lambda p: p.get('defensas') or 0,
-        eficacia_fn=_eficacia_defensa,
-        detalle_fn=lambda p: (
-            f"{p.get('defensas', 0)} def · {round(_eficacia_defensa(p) * 100)}%"
-            f" · {p.get('defensa_err', 0)} err"
-        ),
+        lambda p: p.get('recepciones') or 0,
+        lambda p: p.get('recepcion_pos') or 0,
+        lambda p: f"{p.get('recepcion_pos', 0)}/{p.get('recepciones', 0)} positivas · {p.get('recepcion_err', 0)} err",
+    )
+
+    def _saque_dentro(p):
+        return (p.get('saques') or 0) - (p.get('saque_err') or 0)
+
+    mejor_saque, peor_saque = _extremos_muestra(
+        players,
+        lambda p: p.get('saques') or 0,
+        _saque_dentro,
+        lambda p: f"{_saque_dentro(p)}/{p.get('saques') or 0} · {p.get('saque_aces', 0)} aces, {p.get('saque_err', 0)} err",
+    )
+
+    def _blo_total(p):
+        return (p.get('bloqueo_pts') or 0) + (p.get('bloqueo_toques') or 0) + (p.get('bloqueo_err') or 0)
+
+    mejor_bloqueo, peor_bloqueo = _extremos_muestra(
+        players,
+        _blo_total,
+        lambda p: p.get('bloqueo_pts') or 0,
+        lambda p: f"{p.get('bloqueo_pts', 0)}/{_blo_total(p)} puntos · {p.get('bloqueo_err', 0)} err",
+    )
+
+    def _def_total(p):
+        return (p.get('defensas') or 0) + (p.get('defensa_err') or 0)
+
+    mejor_defensa, peor_defensa = _extremos_muestra(
+        players,
+        _def_total,
+        lambda p: p.get('defensas') or 0,
+        lambda p: f"{p.get('defensas', 0)}/{_def_total(p)} · {p.get('defensa_err', 0)} err",
     )
 
     return {
         'ataque': {'mejor': mejor_ataque, 'a_mejorar': peor_ataque},
-        'recepcion': {'mejor': mejor_recepcion, 'a_mejorar': _peor_errores(players, 'recepcion_err')},
+        'recepcion': {'mejor': mejor_recepcion, 'a_mejorar': peor_recepcion},
         'saque': {'mejor': mejor_saque, 'a_mejorar': peor_saque},
-        'bloqueo': {'mejor': mejor_bloqueo, 'a_mejorar': _peor_errores(players, 'bloqueo_err')},
-        'defensa': {'mejor': mejor_defensa, 'a_mejorar': _peor_errores(players, 'defensa_err')},
+        'bloqueo': {'mejor': mejor_bloqueo, 'a_mejorar': peor_bloqueo},
+        'defensa': {'mejor': mejor_defensa, 'a_mejorar': peor_defensa},
     }
 
 
@@ -773,8 +881,8 @@ def build_match_totals(partido, detalle_sets):
         'jugadoras': players,
         'totales': _totals_row(players),
         'sideout_pct': calc_sideout_pct(partido, None),
-        'k1_efi': calc_k1_complex_pct(partido, None),
-        'k2_efi': calc_k2_complex_pct(partido, None),
+        'k1': registro_k1(partido, None),
+        'k0': registro_k0(partido, None),
     }
 
 
@@ -795,14 +903,22 @@ def build_match_summary(partido):
     for s in sorted(_rows_by_set(partido).keys()):
         local, rival = calc_set_score(partido, s)
         merito, err_rival = merito_y_error_rival(partido, s)
+        k1 = registro_k1(partido, s)
+        k0 = registro_k0(partido, s)
+        score = f'{local}–{rival}'
         resumen.append({
             'set_num': s,
             'score_local': local,
             'score_rival': rival,
-            'score': f'{local}–{rival}',
+            'score': score,
             'sideout_pct': calc_sideout_pct(partido, s),
             'rival_sideout_pct': calc_rival_sideout_pct(partido, s),
             'breakpoint_pct': calc_breakpoint_pct(partido, s),
+            'k1': k1,
+            'k0': k0,
+            'k1_txt': k1['txt'],
+            'k0_txt': k0['txt'],
+            'frase': frase_set(s, score, k1, k0, merito, err_rival, local),
             'puntos_merito': merito,
             'puntos_err_rival': err_rival,
         })
@@ -1356,6 +1472,7 @@ def advanced_player_row(jugadora, rows_jugadora):
         'saldo_ponderado': saldo_pond,
         'efi_ponderada': totales_calidad['eficacia_ponderada'] if totales_calidad else None,
         'efi_binaria': totales_calidad['eficacia_binaria'] if totales_calidad else None,
+        **_banquillo_celdas(fundamentos),
     }
 
 
@@ -1442,6 +1559,7 @@ def _advanced_totals_row(players):
         'saldo_ponderado': (totales_calidad['saldo_ponderado'] if totales_calidad else 0) - red * 2,
         'efi_ponderada': totales_calidad['eficacia_ponderada'] if totales_calidad else None,
         'efi_binaria': totales_calidad['eficacia_binaria'] if totales_calidad else None,
+        **_banquillo_celdas(fundamentos),
     }
 
 
@@ -1495,6 +1613,7 @@ def _aggregate_advanced_players(detalle_sets):
             'saldo_ponderado': (totales_calidad['saldo_ponderado'] if totales_calidad else 0) - red * 2,
             'efi_ponderada': totales_calidad['eficacia_ponderada'] if totales_calidad else None,
             'efi_binaria': totales_calidad['eficacia_binaria'] if totales_calidad else None,
+            **_banquillo_celdas(fundamentos),
             'fundamentos_cols': [
                 fundamentos.get(accion) or {
                     'accion': accion, 'label': FUNDAMENTO_LABELS[accion],
@@ -1505,6 +1624,101 @@ def _aggregate_advanced_players(detalle_sets):
         })
     players.sort(key=lambda x: (-(x.get('saldo_ponderado') or 0), -(x.get('puntos') or 0)))
     return players
+
+
+def _celda_ataque(block):
+    if not block or not block.get('total'):
+        return '—'
+    pp, mm, total = block['pp'], block['mm'], block['total']
+    return f'{pp}−{mm}/{total} · {round((pp - mm) / total * 100)}%'
+
+
+def _celda_recepcion(block):
+    if not block or not block.get('total'):
+        return '—'
+    pos = block['pp'] + block['p']
+    total = block['total']
+    return f'{pos}/{total} · {round(pos / total * 100)}%'
+
+
+def _banquillo_celdas(fundamentos):
+    fondos = fundamentos or {}
+    return {
+        'ataque_lectura': _celda_ataque(fondos.get('ATAQUE')),
+        'recepcion_lectura': _celda_recepcion(fondos.get('RECEPCION')),
+    }
+
+
+def _n(cantidad, uno, varios):
+    return f'{cantidad} {uno if cantidad == 1 else varios}'
+
+
+def _lectura_item(fundamento, cifra, detalle, total):
+    return {
+        'fundamento': fundamento,
+        'cifra': cifra,
+        'detalle': detalle,
+        'muestra_pequena': 0 < total < MIN_INTENTOS_NOMBRE,
+    }
+
+
+def lectura_equipo(rows):
+    """Una cifra de banquillo por fundamento, siempre con el denominador."""
+    items = []
+    ataque = _fund_counts(rows, 'ATAQUE')
+    if ataque['total']:
+        pp, mm, total = ataque['pp'], ataque['mm'], ataque['total']
+        items.append(_lectura_item(
+            'Ataque',
+            f'{round((pp - mm) / total * 100)}%',
+            f'{_n(pp, "punto", "puntos")}, {_n(mm, "error", "errores")}, {total} intentos',
+            total,
+        ))
+    recep = _fund_counts(rows, 'RECEPCION')
+    if recep['total']:
+        pos = recep['pp'] + recep['p']
+        total = recep['total']
+        items.append(_lectura_item(
+            'Recepción',
+            f'{round(pos / total * 100)}% positiva',
+            f'{pos}/{total} positivas, {_n(recep["pp"], "perfecta", "perfectas")}, {_n(recep["mm"], "error", "errores")}',
+            total,
+        ))
+    saque = _fund_counts(rows, 'SAQUE')
+    if saque['total']:
+        pp, mm, total = saque['pp'], saque['mm'], saque['total']
+        items.append(_lectura_item(
+            'Saque',
+            _n(pp, 'ace', 'aces'),
+            f'{_n(mm, "error", "errores")} en {total} saques · eficacia {round((pp - mm) / total * 100)}%',
+            total,
+        ))
+    bloqueo = _fund_counts(rows, 'BLOQUEO')
+    if bloqueo['total']:
+        items.append(_lectura_item(
+            'Bloqueo',
+            _n(bloqueo['pp'], 'punto', 'puntos'),
+            f'{_n(bloqueo["mm"], "error", "errores")}, {bloqueo["total"]} toques',
+            bloqueo['total'],
+        ))
+    defensa = _fund_counts(rows, 'DEFENSA')
+    if defensa['total']:
+        mm, total = defensa['mm'], defensa['total']
+        items.append(_lectura_item(
+            'Defensa',
+            _n(mm, 'error', 'errores'),
+            f'de {total} ({round(mm / total * 100)}%)',
+            total,
+        ))
+    col = _fund_counts(rows, 'COLOCACION')
+    if col['total']:
+        items.append(_lectura_item(
+            'Colocación',
+            _n(col['mm'], 'error', 'errores'),
+            f'en {col["total"]} colocaciones',
+            col['total'],
+        ))
+    return items
 
 
 def build_advanced_set_report(partido, set_num):
@@ -1524,14 +1738,22 @@ def build_advanced_set_report(partido, set_num):
     players.sort(key=lambda x: (-(x.get('saldo_ponderado') or 0), -(x.get('puntos') or 0)))
 
     red_equipo = sum(1 for r in rows_set if r['accion'] == 'RED')
+    k1 = registro_k1(partido, set_num)
+    k0 = registro_k0(partido, set_num)
+    merito, err_rival = merito_y_error_rival(partido, set_num)
+    score = f'{local}–{rival}'
 
     return {
         'set_num': set_num,
         'score_local': local,
         'score_rival': rival,
-        'score': f'{local}–{rival}',
+        'score': score,
         'sideout_pct': calc_sideout_pct(partido, set_num),
         'breakpoint_pct': calc_breakpoint_pct(partido, set_num),
+        'k1': k1,
+        'k0': k0,
+        'frase': frase_set(set_num, score, k1, k0, merito, err_rival, local),
+        'lectura': lectura_equipo(rows_set),
         'jugadoras': players,
         'totales_equipo': _advanced_totals_row(players),
         'distribucion_equipo': _advanced_team_fundamentos(rows_set),
@@ -1558,15 +1780,24 @@ def build_advanced_match_totals(partido, detalle_sets):
     sets_local, sets_rival = count_sets_won(partido)
     red_equipo = sum(sd.get('red_equipo', 0) for sd in detalle_sets)
     rows_all = _get_match_rows(partido)
+    k1 = registro_k1(partido, None)
+    k0 = registro_k0(partido, None)
+    merito, err_rival = merito_y_error_rival(partido, None)
+    score = f'{sets_local}–{sets_rival}'
+    puntos_local = sum(sd.get('score_local') or 0 for sd in detalle_sets)
     return {
         'label': 'TOTAL PARTIDO',
-        'score': f'{sets_local}–{sets_rival}',
+        'score': score,
         'score_local': sets_local,
         'score_rival': sets_rival,
         'jugadoras': players,
         'totales_equipo': _advanced_totals_row(players),
         'red_equipo': red_equipo,
         'sideout_pct': calc_sideout_pct(partido, None),
+        'k1': k1,
+        'k0': k0,
+        'frase': frase_set(None, score, k1, k0, merito, err_rival, puntos_local),
+        'lectura': lectura_equipo(rows_all),
         'distribucion_equipo': _advanced_team_fundamentos(rows_all),
         'complejos': {
             'k1': _advanced_complex_from_rows(

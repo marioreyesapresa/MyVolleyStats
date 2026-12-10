@@ -66,7 +66,7 @@
             <table class="w-full border-collapse">
                 <thead>
                     <tr>
-                        <th class="text-left">Set</th><th>Marcador</th><th>Side-out %</th><th>Breakpoint %</th>
+                        <th class="text-left">Set</th><th>Marcador</th><th>Puntos ganados en K1 (side-out)</th><th>Puntos ganados en K0 (break)</th>
                         <th>Pts. Mérito</th><th>Pts. Err. Rival</th>
                     </tr>
                 </thead>
@@ -75,8 +75,8 @@
                     <tr>
                         <td class="text-left font-bold">Set {{ s.set_num }}</td>
                         <td>{{ s.score }}</td>
-                        <td>{% if s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
-                        <td>{% if s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
+                        <td>{% if s.k1_txt %}{{ s.k1_txt }}{% elif s.sideout_pct != None %}{{ s.sideout_pct }}%{% else %}—{% endif %}</td>
+                        <td>{% if s.k0_txt %}{{ s.k0_txt }}{% elif s.breakpoint_pct != None %}{{ s.breakpoint_pct }}%{% else %}—{% endif %}</td>
                         <td class="cell-kill">{{ s.puntos_merito }}</td>
                         <td class="cell-err">{{ s.puntos_err_rival }}</td>
                     </tr>
@@ -94,7 +94,7 @@
 
         {% for set_data in detalle_sets %}
         <div>
-            <div class="set-title">SET {{ set_data.set_num }} — {{ set_data.score }} · Side-out {% if set_data.sideout_pct != None %}{{ set_data.sideout_pct }}%{% else %}—{% endif %} · Red: {{ set_data.red_equipo }}</div>
+            <div class="set-title">SET {{ set_data.set_num }} — {{ set_data.score }} · Puntos ganados en K1 (side-out) {% if set_data.k1.total %}{{ set_data.k1.txt }}{% else %}—{% endif %} · Puntos ganados en K0 (break) {% if set_data.k0.total %}{{ set_data.k0.txt }}{% else %}—{% endif %} · Red: {{ set_data.red_equipo }}</div>
             {% include 'stats_app/includes/bloque_avanzado_set.html' with set_data=set_data es_total=False %}
         </div>
         {% endfor %}

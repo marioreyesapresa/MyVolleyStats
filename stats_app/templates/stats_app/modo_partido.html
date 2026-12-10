@@ -1548,16 +1548,16 @@
                     <span id="quick-score" class="text-lg font-black text-white">{{ marcador_inicial.puntos_local }} – {{ marcador_inicial.puntos_rival }}</span>
                 </div>
                 <div class="bg-[#121824] rounded-2xl p-3 border border-emerald-900/40 text-center">
-                    <span class="text-[8px] font-black text-emerald-600 uppercase tracking-wider block" title="% de rallies ganados cuando recibimos saque rival (fases K1/K2)">Side-out %</span>
-                    <span id="quick-sideout" class="text-lg font-black text-emerald-400">—</span>
+                    <span class="text-[9px] font-bold text-emerald-500 leading-snug block" title="Puntos nuestros en los rallies que empezamos recibiendo">Puntos ganados en K1 (side-out)</span>
+                    <span id="quick-sideout" class="text-sm font-black text-emerald-400 leading-tight">—</span>
                 </div>
                 <div class="bg-[#121824] rounded-2xl p-3 border border-blue-900/40 text-center">
-                    <span class="text-[8px] font-black text-blue-500 uppercase tracking-wider block" title="% de rallies ganados cuando sacamos nosotros (fase K0)">Breakpoint %</span>
-                    <span id="quick-break" class="text-lg font-black text-blue-400">—</span>
+                    <span class="text-[9px] font-bold text-blue-400 leading-snug block" title="Puntos nuestros en los rallies que empezamos sacando">Puntos ganados en K0 (break)</span>
+                    <span id="quick-break" class="text-sm font-black text-blue-400 leading-tight">—</span>
                 </div>
                 <div class="bg-[#121824] rounded-2xl p-3 border border-slate-800 text-center">
-                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-wider block" title="Calidad de acciones: ( ++ − −− ) ÷ total en cada complejo">K1 / K2</span>
-                    <span id="quick-k1k2" class="text-lg font-black text-white"><span id="quick-k1-inline">0</span>% / <span id="quick-k2-inline">0</span>%</span>
+                    <span class="text-[9px] font-bold text-slate-400 leading-snug block" title="(puntos de ataque − errores) / intentos">Ataque</span>
+                    <span id="quick-ataque" class="text-lg font-black text-white">—</span>
                 </div>
             </div>
             </div>
@@ -1686,8 +1686,10 @@
             </div>
 
             <div id="destacados-card" class="bg-[#121824] rounded-3xl p-4 border border-slate-800 shadow-xl space-y-2 flex flex-col min-h-0 max-h-[42vh]">
-                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] pb-1 border-b border-slate-800 flex-none">Destacados por Acción</h3>
-                <p class="text-[8px] text-slate-600 leading-relaxed flex-none">Mejor vs. a mejorar · por volumen en cada fundamento</p>
+                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] pb-1 border-b border-slate-800 flex-none">Lectura del set</h3>
+                <p id="set-frase" class="text-[9px] text-slate-400 leading-relaxed flex-none">—</p>
+                <div id="lectura-equipo" class="space-y-1 flex-none"></div>
+                <p class="text-[8px] text-slate-600 leading-relaxed flex-none">Hace falta haberlo repetido. 1 de 1 no gana a 12 de 13, y no es la misma en los dos lados.</p>
                 <div id="destacados-list" class="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 text-[10px] pr-1 -mr-1">
                     <div class="grid grid-cols-[3.5rem_1fr_1fr] gap-x-1 gap-y-0.5 items-start">
                         <span class="text-[8px] font-black text-slate-500 uppercase pt-1">Ataque</span>
@@ -1713,33 +1715,6 @@
                         <span class="text-[8px] font-black text-slate-500 uppercase pt-1">Defensa</span>
                         <div class="destacado-celda"><span class="text-[7px] font-black text-emerald-500/80 uppercase block">Mejor</span><p id="dest-defensa-mejor" class="font-bold text-emerald-300 leading-tight">—</p></div>
                         <div class="destacado-celda"><span class="text-[7px] font-black text-rose-500/80 uppercase block">A mejorar</span><p id="dest-defensa-peor" class="font-bold text-rose-300 leading-tight">—</p></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-[#121824] rounded-3xl p-4 border border-slate-800 shadow-xl space-y-3">
-                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] pb-1 border-b border-slate-800">Eficacia de Complejos</h3>
-                <p class="text-[8px] text-slate-600 leading-relaxed -mt-1">
-                    <span class="text-slate-500 font-bold">No es el marcador.</span>
-                    Mide la <span class="text-emerald-400/90">calidad de las acciones</span> registradas:
-                    <span class="text-slate-400">(puntos ++ − errores −−) ÷ total de acciones</span> del complejo.
-                </p>
-                <div class="space-y-1">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[9px] font-black text-slate-400 uppercase" title="Recepción + Ataque">K1 Recep.+Ataque</span>
-                        <span id="k1-pct-label" class="text-[10px] font-black text-emerald-400">0%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="k1-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-700" style="width:0%"></div>
-                    </div>
-                </div>
-                <div class="space-y-1">
-                    <div class="flex justify-between items-center">
-                        <span class="text-[9px] font-black text-slate-400 uppercase">K2 Saque+Bloq.+Def.</span>
-                        <span id="k2-pct-label" class="text-[10px] font-black text-blue-400">0%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="k2-bar" class="h-full bg-gradient-to-r from-blue-600 to-blue-400 rounded-full transition-all duration-700" style="width:0%"></div>
                     </div>
                 </div>
             </div>
@@ -1776,9 +1751,8 @@
             <div class="bg-[#121824] rounded-3xl p-4 border border-slate-800 shadow-xl space-y-3">
                 <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] pb-1 border-b border-slate-800">Eficacia por Rotación</h3>
                 <p class="text-[8px] text-slate-600 leading-relaxed -mt-1">
-                    <span class="text-emerald-400">Verde</span> = % de <span class="text-slate-400">rallies ganados al recibir</span> en esa rotación (K1).
-                    <span class="text-blue-400">Azul</span> = % de <span class="text-slate-400">rallies ganados al sacar</span> (K2).
-                    <span class="text-slate-600">Distinto del bloque «Complejos».</span>
+                    <span class="text-emerald-400">Verde</span> = % de <span class="text-slate-400">rallies ganados al recibir</span> en esa rotación.
+                    <span class="text-blue-400">Azul</span> = % de <span class="text-slate-400">rallies ganados al sacar</span>.
                 </p>
                 <div id="rotation-matrix" class="grid {% if partido.modalidad == 'MINIVOLEY' %}grid-cols-2 sm:grid-cols-4{% else %}grid-cols-3 sm:grid-cols-6{% endif %} gap-2">
                     {% if partido.modalidad == 'MINIVOLEY' %}
@@ -5708,31 +5682,36 @@
         setDest('dest-bloqueo-mejor', 'dest-bloqueo-peor', 'bloqueo');
         setDest('dest-defensa-mejor', 'dest-defensa-peor', 'defensa');
 
-        const k1 = res.k1_efi !== undefined ? res.k1_efi : 0;
-        const k2 = res.k2_efi !== undefined ? res.k2_efi : 0;
-        const k1Lbl = document.getElementById('k1-pct-label');
-        const k2Lbl = document.getElementById('k2-pct-label');
-        const k1Bar = document.getElementById('k1-bar');
-        const k2Bar = document.getElementById('k2-bar');
-        if (k1Lbl) k1Lbl.innerText = `${k1}%`;
-        if (k2Lbl) k2Lbl.innerText = `${k2}%`;
-        if (k1Bar) k1Bar.style.width = `${k1}%`;
-        if (k2Bar) k2Bar.style.width = `${k2}%`;
-
         const ir = res.informe_rapido;
+        const fraseEl = document.getElementById('set-frase');
+        const fraseLarga = document.getElementById('set-frase-larga');
+        const frase = (ir && ir.frase) || '';
+        if (fraseEl) fraseEl.innerText = frase || '—';
+        if (fraseLarga) fraseLarga.innerText = frase || '—';
+        const lecturaEl = document.getElementById('lectura-equipo');
+        if (lecturaEl) {
+            const lectura = (ir && ir.lectura) || [];
+            lecturaEl.innerHTML = lectura.map(f => `
+                <div class="flex items-baseline justify-between gap-2 text-[10px]">
+                    <span class="text-slate-500 font-bold">${f.fundamento}</span>
+                    <span class="text-white font-bold text-right">${f.cifra}<span class="text-slate-500 font-normal"> · ${f.detalle}${f.muestra_pequena ? ' · muestra pequeña' : ''}</span></span>
+                </div>
+            `).join('');
+        }
         if (ir) {
             const qs = document.getElementById('quick-score');
             const qso = document.getElementById('quick-sideout');
             const qb = document.getElementById('quick-break');
             const qsl = document.getElementById('quick-set-label');
+            const qat = document.getElementById('quick-ataque');
             if (qs) qs.innerText = `${ir.score_local} – ${ir.score_rival}`;
-            if (qso) qso.innerText = ir.sideout_pct != null ? `${ir.sideout_pct}%` : '—';
-            if (qb) qb.innerText = ir.breakpoint_pct != null ? `${ir.breakpoint_pct}%` : '—';
+            const k1txt = ir.k1 && ir.k1.txt && ir.k1.total ? ir.k1.txt : (ir.sideout_pct != null ? `${ir.sideout_pct}%` : '—');
+            const k0txt = ir.k0 && ir.k0.txt && ir.k0.total ? ir.k0.txt : (ir.breakpoint_pct != null ? `${ir.breakpoint_pct}%` : '—');
+            if (qso) qso.innerText = k1txt;
+            if (qb) qb.innerText = k0txt;
             if (qsl) qsl.innerText = `Set ${ir.set_num}`;
-            const k1i = document.getElementById('quick-k1-inline');
-            const k2i = document.getElementById('quick-k2-inline');
-            if (k1i) k1i.innerText = k1;
-            if (k2i) k2i.innerText = k2;
+            const ataque = (ir.lectura || []).find(f => f.fundamento === 'Ataque');
+            if (qat) qat.innerText = ataque ? ataque.cifra : '—';
 
             const tbody = document.getElementById('quick-stats-body');
             if (tbody && ir.tabla_rapida) {

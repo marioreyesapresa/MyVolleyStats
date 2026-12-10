@@ -1696,18 +1696,19 @@ class ReportingHelpersTests(TestCase):
         lideres = build_set_leaders(self.partido, 1)
         self.assertEqual(lideres['estrella']['dorsal'], 12)
         self.assertEqual(lideres['maxima_anotadora']['dorsal'], 12)
-        self.assertEqual(lideres['mejor_saque']['dorsal'], 18)
+        self.assertIsNone(lideres['mejor_saque'])  # 1 ace no es mejor sacadora
 
         dest = build_destacados_por_accion(self.partido, 1)
         self.assertEqual(dest['ataque']['mejor']['dorsal'], 12)
-        self.assertEqual(dest['saque']['mejor']['dorsal'], 18)
-        self.assertIsNone(dest['saque']['a_mejorar'])  # solo 1 error de saque
+        self.assertIsNone(dest['ataque']['a_mejorar'])  # es la única con 5+ intentos
+        self.assertIsNone(dest['saque']['mejor'])  # 1 ace no basta para nombrar
+        self.assertIsNone(dest['saque']['a_mejorar'])
         self.assertEqual(dest['recepcion']['mejor']['dorsal'], 25)
         self.assertIn('defensa', dest)
         self.assertIn('bloqueo', dest)
 
-    def test_destacados_mejor_recepcion_prioriza_volumen_con_eficacia_minima(self):
-        """100 rec al 80% gana a 12 rec perfectas: más peso en recepción."""
+    def test_destacados_mejor_recepcion_es_la_mejor_tasa_con_muestra(self):
+        """Con 5 intentos o más gana la mejor tasa, no el mayor volumen."""
         libero = Jugadora.objects.create(equipo=self.equipo, nombre='Líbero', dorsal=29, posicion='LIBERO')
         otra = Jugadora.objects.create(equipo=self.equipo, nombre='Lucía', dorsal=18)
         for _ in range(80):
@@ -1727,10 +1728,11 @@ class ReportingHelpersTests(TestCase):
             )
 
         dest = build_destacados_por_accion(self.partido, 1)
-        self.assertEqual(dest['recepcion']['mejor']['dorsal'], 29)
+        self.assertEqual(dest['recepcion']['mejor']['dorsal'], 18)
+        self.assertIsNone(dest['recepcion']['a_mejorar'])  # 80% no está 15 puntos bajo el equipo
 
-    def test_destacados_mejor_defensa_prioriza_volumen_con_eficacia_minima(self):
-        """Más defensas con >=80% eficacia gana a pocas defensas perfectas."""
+    def test_destacados_mejor_defensa_es_la_mejor_tasa_con_muestra(self):
+        """12 defensas perfectas ganan a 50 buenas con 10 errores."""
         libero = Jugadora.objects.create(equipo=self.equipo, nombre='Líbero', dorsal=29, posicion='LIBERO')
         otra = Jugadora.objects.create(equipo=self.equipo, nombre='Lucía', dorsal=18)
         for _ in range(50):
@@ -1750,7 +1752,61 @@ class ReportingHelpersTests(TestCase):
             )
 
         dest = build_destacados_por_accion(self.partido, 1)
-        self.assertEqual(dest['defensa']['mejor']['dorsal'], 29)
+        self.assertEqual(dest['defensa']['mejor']['dorsal'], 18)
+        self.assertIsNone(dest['defensa']['a_mejorar'])
+
+    def test_un_saque_de_uno_no_gana_a_doce_de_trece(self):
+        """1/1 no es la mejor sacadora, ni la que hay que mejorar, si otra saca 12/13."""
+        una = Jugadora.objects.create(equipo=self.equipo, nombre='Una', dorsal=3)
+        mucha = Jugadora.objects.create(equipo=self.equipo, nombre='Mucha', dorsal=9)
+        floja = Jugadora.objects.create(equipo=self.equipo, nombre='Floja', dorsal=11)
+        RegistroEstadistica.objects.create(
+            partido=self.partido, jugadora=una, tipo_fase='K0',
+            accion='SAQUE', calidad='++', set_numero=1,
+        )
+        for _ in range(12):
+            RegistroEstadistica.objects.create(
+                partido=self.partido, jugadora=mucha, tipo_fase='K0',
+                accion='SAQUE', calidad='+', set_numero=1,
+            )
+        RegistroEstadistica.objects.create(
+            partido=self.partido, jugadora=mucha, tipo_fase='K0',
+            accion='SAQUE', calidad='--', set_numero=1,
+        )
+        for _ in range(2):
+            RegistroEstadistica.objects.create(
+                partido=self.partido, jugadora=floja, tipo_fase='K0',
+                accion='SAQUE', calidad='+', set_numero=1,
+            )
+        for _ in range(11):
+            RegistroEstadistica.objects.create(
+                partido=self.partido, jugadora=floja, tipo_fase='K0',
+                accion='SAQUE', calidad='--', set_numero=1,
+            )
+
+        dest = build_destacados_por_accion(self.partido, 1)
+        self.assertEqual(dest['saque']['mejor']['dorsal'], 9)
+        self.assertEqual(dest['saque']['a_mejorar']['dorsal'], 11)
+        self.assertNotEqual(dest['saque']['mejor']['dorsal'], dest['saque']['a_mejorar']['dorsal'])
+
+    def test_un_punto_y_un_error_no_nombra_jugadora(self):
+        self._punto('ATAQUE', '++')
+        self._punto('ATAQUE', '--')
+        dest = build_destacados_por_accion(self.partido, 1)
+        self.assertIsNone(dest['ataque']['mejor'])
+        self.assertIsNone(dest['ataque']['a_mejorar'])
+
+    def test_lectura_de_ataque_resta_los_errores_y_la_frase_lleva_la_cuenta(self):
+        self._punto('ATAQUE', '++')
+        self._punto('ATAQUE', '++')
+        self._punto('ATAQUE', '--')
+        reporte = build_advanced_report(self.partido, 'global')
+        lectura = {f['fundamento']: f for f in reporte['detalle_sets'][0]['lectura']}
+        self.assertEqual(lectura['Ataque']['cifra'], '33%')
+        self.assertEqual(lectura['Ataque']['detalle'], '2 puntos, 1 error, 3 intentos')
+        self.assertTrue(lectura['Ataque']['muestra_pequena'])
+        self.assertIn('2 de 3', reporte['detalle_sets'][0]['frase'])
+        self.assertEqual(reporte['detalle_sets'][0]['jugadoras'][0]['ataque_lectura'], '2−1/3 · 33%')
 
     def test_candidata_cambio_no_penaliza_libero_con_alta_eficacia_defensiva(self):
         """26 defensas buenas y 2 errores (saldo -2) no debe marcar fila roja."""
@@ -3044,8 +3100,8 @@ class FichaTemporadaTests(TestCase):
         self.assertIsNotNone(kpis.sideout_pct)
         self.assertIsNotNone(kpis.breakpoint_pct)
         self.assertIsNotNone(kpis.ataque_pct)
-        self.assertContains(pizarra, 'Puntos al recibir')
-        self.assertContains(pizarra, 'Puntos al defender')
+        self.assertContains(pizarra, 'Puntos ganados en K1 (side-out)')
+        self.assertContains(pizarra, 'Puntos ganados en K0 (break)')
         self.assertContains(pizarra, '1V – 0D')
 
         equipo_kpis = stats_temporada_equipo(self.equipo)

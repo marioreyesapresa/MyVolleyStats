@@ -8,12 +8,12 @@
             <p class="text-[11px] text-slate-500">{{ kpis_temporada.partidos }} partido{{ kpis_temporada.partidos|pluralize }} · sets {{ kpis_temporada.sets_local }}–{{ kpis_temporada.sets_rival }}</p>
         </div>
         <div>
-            <p class="text-[11px] font-semibold text-slate-500">Puntos al recibir</p>
+            <p class="text-[11px] font-semibold text-slate-500">Puntos ganados en K1 (side-out)</p>
             <p class="text-lg font-bold text-white tabular-nums">{% if kpis_temporada.sideout_pct is not None %}{{ kpis_temporada.sideout_pct }}%{% else %}—{% endif %}</p>
             <p class="text-[11px] text-slate-500">Cuando saca el rival</p>
         </div>
         <div>
-            <p class="text-[11px] font-semibold text-slate-500">Puntos al defender</p>
+            <p class="text-[11px] font-semibold text-slate-500">Puntos ganados en K0 (break)</p>
             <p class="text-lg font-bold text-white tabular-nums">{% if kpis_temporada.breakpoint_pct is not None %}{{ kpis_temporada.breakpoint_pct }}%{% else %}—{% endif %}</p>
             <p class="text-[11px] text-slate-500">Cuando sacáis vosotros</p>
         </div>

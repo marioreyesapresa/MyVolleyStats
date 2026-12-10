@@ -3,27 +3,13 @@ Leyenda del informe de Estadísticas Avanzadas.
 Uso: {% include 'stats_app/includes/leyenda_metricas_avanzadas.html' with collapsible=True %}
 {% endcomment %}
 {% if pdf %}
-<div class="section-title">Leyenda — ¿Qué significa cada cosa?</div>
-<table style="width:100%;margin-bottom:8px;font-size:6.5px;">
-    <thead>
-        <tr><th class="left" style="width:24%;">Término</th><th class="left">Significado</th></tr>
-    </thead>
-    <tbody>
-        <tr><td class="left"><strong>++</strong></td><td class="left">Excelente / punto directo (ace, kill, bloqueo punto…)</td></tr>
-        <tr><td class="left"><strong>+</strong></td><td class="left">Bueno (toque positivo sin punto directo)</td></tr>
-        <tr><td class="left"><strong>=</strong></td><td class="left">En juego (pelota continúa, sin error ni punto)</td></tr>
-        <tr><td class="left"><strong>−</strong></td><td class="left">Mejorable (toque flojo o difícil de aprovechar)</td></tr>
-        <tr><td class="left"><strong>−−</strong></td><td class="left">Error directo (punto para el rival)</td></tr>
-        <tr><td class="left"><strong>Red</strong></td><td class="left">La jugadora tocó la red → punto rival y error suyo</td></tr>
-        <tr><td class="left"><strong>Efic. Ponderada</strong></td><td class="left">Calidad media de los toques: (++×2 + +×1 + =×0 + −×−1 + −−×−2) ÷ máximo posible. 100% = todos ++; 0% = todos −−</td></tr>
-        <tr><td class="left"><strong>Saldo Ponderado</strong></td><td class="left">Suma de puntos de calidad de todos los toques. Cada Red resta 2 puntos extra. Positivo = aporta; negativo = resta</td></tr>
-        <tr><td class="left"><strong>Saldo ++/−−</strong></td><td class="left">Puntos directos (++) menos errores directos (−−). No cuenta +, = ni −</td></tr>
-        <tr><td class="left"><strong>Complejo K1</strong></td><td class="left">Recepción + colocación + ataque: calidad del rally al recibir</td></tr>
-        <tr><td class="left"><strong>Complejo K2</strong></td><td class="left">Saque + bloqueo + defensa: calidad del rally al sacar</td></tr>
-        <tr><td class="left"><strong>Pts. Mérito</strong></td><td class="left">Puntos ganados por acción nuestra directa (++)</td></tr>
-        <tr><td class="left"><strong>Pts. Err. Rival</strong></td><td class="left">Puntos ganados porque el rival falló (error rival)</td></tr>
-    </tbody>
-</table>
+<p class="legend" style="margin-top:0;">
+    En saque, ataque y bloqueo, <strong>++</strong> es punto. En recepción, colocación y defensa, <strong>++</strong> es calidad, no punto.
+    <strong>+</strong> bueno · <strong>=</strong> en juego · <strong>−</strong> flojo · <strong>−−</strong> error (punto rival) · <strong>Red</strong> toque de red.
+    Ataque = (puntos − errores) / intentos. Recepción positiva = ++ y + sobre el total.
+    Puntos en K1: rallies ganados al recibir. Puntos en K0: rallies ganados al sacar.
+    Un nombre solo se destaca con 5 intentos o más: 1 de 1 no gana a 12 de 13.
+</p>
 {% elif collapsible %}
 <details class="bg-[#121824] border border-indigo-500/20 rounded-2xl group print:hidden" open>
     <summary class="px-4 py-3 cursor-pointer list-none flex items-center justify-between gap-2 select-none">

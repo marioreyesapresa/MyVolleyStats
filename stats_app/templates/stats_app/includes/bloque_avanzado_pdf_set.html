@@ -1,56 +1,28 @@
-<div class="section">Distribución del equipo</div>
+{% if set_data.frase %}
+<p class="section" style="text-transform:none;font-weight:normal;color:#1e293b;">{{ set_data.frase }}</p>
+{% endif %}
+
+{% if set_data.lectura %}
+<div class="section">Lectura del equipo</div>
 <table>
     <thead>
         <tr>
-            <th class="left">Fund.</th><th>Nº</th><th>++</th><th>+</th><th>=</th><th>−</th><th>−−</th><th>Ef.Pond.</th><th>Saldo</th>
+            <th class="left">Fundamento</th>
+            <th class="left">Cifra</th>
+            <th class="left">Cuenta</th>
         </tr>
     </thead>
     <tbody>
-        {% for f in set_data.distribucion_equipo %}
+        {% for f in set_data.lectura %}
         <tr>
-            <td class="left">{{ f.label }}</td>
-            <td>{{ f.total }}</td>
-            <td class="good">{% if f.pp %}{{ f.pp }}{% else %}<span class="empty">—</span>{% endif %}</td>
-            <td>{% if f.p %}{{ f.p }}{% else %}<span class="empty">—</span>{% endif %}</td>
-            <td>{% if f.eq %}{{ f.eq }}{% else %}<span class="empty">—</span>{% endif %}</td>
-            <td>{% if f.m %}{{ f.m }}{% else %}<span class="empty">—</span>{% endif %}</td>
-            <td class="bad">{% if f.mm %}{{ f.mm }}{% else %}<span class="empty">—</span>{% endif %}</td>
-            <td>{% if f.eficacia_ponderada != None %}{{ f.eficacia_ponderada }}%{% else %}—{% endif %}</td>
-            <td>{{ f.saldo_binario }}</td>
+            <td class="left">{{ f.fundamento }}</td>
+            <td class="left">{{ f.cifra }}</td>
+            <td class="left">{{ f.detalle }}{% if f.muestra_pequena %} · muestra pequeña{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>
 </table>
-
-<div class="section">Complejos K1 / K2</div>
-<table style="width: 100%;">
-    <tr>
-        <td style="width: 50%; vertical-align: top; border: none; padding: 0 4px 0 0;">
-            <strong>{{ set_data.complejos.k1.label }}</strong>
-            {% if set_data.complejos.k1.totales %}
-            <br/>Total: {{ set_data.complejos.k1.totales.total }} · Ef.Pond: {{ set_data.complejos.k1.totales.eficacia_ponderada }}%
-            <table>
-                <tr><th class="left">Fund.</th><th>Nº</th><th>++</th><th>+</th><th>=</th><th>−</th><th>−−</th></tr>
-                {% for f in set_data.complejos.k1.por_fundamento %}
-                <tr><td class="left">{{ f.label }}</td><td>{{ f.total }}</td><td>{{ f.pp }}</td><td>{{ f.p }}</td><td>{{ f.eq }}</td><td>{{ f.m }}</td><td>{{ f.mm }}</td></tr>
-                {% endfor %}
-            </table>
-            {% else %}<span class="empty">Sin datos</span>{% endif %}
-        </td>
-        <td style="width: 50%; vertical-align: top; border: none; padding: 0 0 0 4px;">
-            <strong>{{ set_data.complejos.k2.label }}</strong>
-            {% if set_data.complejos.k2.totales %}
-            <br/>Total: {{ set_data.complejos.k2.totales.total }} · Ef.Pond: {{ set_data.complejos.k2.totales.eficacia_ponderada }}%
-            <table>
-                <tr><th class="left">Fund.</th><th>Nº</th><th>++</th><th>+</th><th>=</th><th>−</th><th>−−</th></tr>
-                {% for f in set_data.complejos.k2.por_fundamento %}
-                <tr><td class="left">{{ f.label }}</td><td>{{ f.total }}</td><td>{{ f.pp }}</td><td>{{ f.p }}</td><td>{{ f.eq }}</td><td>{{ f.m }}</td><td>{{ f.mm }}</td></tr>
-                {% endfor %}
-            </table>
-            {% else %}<span class="empty">Sin datos</span>{% endif %}
-        </td>
-    </tr>
-</table>
+{% endif %}
 
 <div class="section">Jugadoras — escala completa</div>
 <table>
@@ -61,8 +33,8 @@
             <th colspan="5" class="fund">{{ fm.label }}</th>
             {% endfor %}
             <th rowspan="2" title="Toques de red">Red</th>
-            <th rowspan="2" title="Eficacia ponderada">Efic. Ponderada</th>
-            <th rowspan="2" title="Saldo ponderado (Red −2)">Saldo Ponderado</th>
+            <th rowspan="2" title="(puntos − errores) / intentos">Ataque</th>
+            <th rowspan="2" title="++ y + sobre el total">Recep. positiva</th>
         </tr>
         <tr>
             {% for fm in fundamentos_meta %}
@@ -82,8 +54,8 @@
             <td class="bad">{% if col.mm %}{{ col.mm }}{% else %}<span class="empty">—</span>{% endif %}</td>
             {% endfor %}
             <td class="bad">{% if j.red %}{{ j.red }}{% else %}—{% endif %}</td>
-            <td>{% if j.efi_ponderada != None %}{{ j.efi_ponderada }}%{% else %}—{% endif %}</td>
-            <td>{{ j.saldo_ponderado }}</td>
+            <td>{{ j.ataque_lectura }}</td>
+            <td>{{ j.recepcion_lectura }}</td>
         </tr>
         {% endfor %}
         {% if set_data.totales_equipo %}
@@ -94,8 +66,8 @@
             <td>{{ col.m|default:"—" }}</td><td>{{ col.mm|default:"—" }}</td>
             {% endfor %}
             <td>{{ set_data.totales_equipo.red }}</td>
-            <td>{% if set_data.totales_equipo.efi_ponderada != None %}{{ set_data.totales_equipo.efi_ponderada }}%{% else %}—{% endif %}</td>
-            <td>{{ set_data.totales_equipo.saldo_ponderado }}</td>
+            <td>{{ set_data.totales_equipo.ataque_lectura }}</td>
+            <td>{{ set_data.totales_equipo.recepcion_lectura }}</td>
         </tr>
         {% endif %}
     </tbody>
