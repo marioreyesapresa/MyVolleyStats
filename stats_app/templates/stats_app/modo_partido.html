@@ -486,6 +486,9 @@
                 <button onclick="switchRapidoTab('notas')" data-tab="notas" class="rapido-tab-btn text-[10px] md:text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all px-3 py-1 rounded-full text-neutral-300 hover:text-white">
                     Notas
                 </button>
+                <button onclick="switchRapidoTab('score')" data-tab="score" class="rapido-tab-btn text-[10px] md:text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all px-3 py-1 rounded-full text-neutral-300 hover:text-white">
+                    Marcador
+                </button>
                 <button onclick="switchRapidoTab('adjust')" data-tab="adjust" class="rapido-tab-btn text-[10px] md:text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all px-3 py-1 rounded-full text-neutral-300 hover:text-white">
                     Ajustes
                 </button>
@@ -503,94 +506,12 @@
 
         <!-- PESTAÑA: [Juego] -->
         <div id="rapido-avjuego-content" class="rapido-tab-content space-y-6">
-            <!-- Marcador y Botones de Acción -->
-            <div class="bg-[#121824] rounded-3xl p-6 border border-slate-800 shadow-xl">
-                <div class="flex flex-col lg:flex-row items-center justify-between gap-6 w-full">
-                    <!-- Marcador Central: Sets y Puntos (Blindado) -->
-                    <div class="flex items-center justify-center space-x-6 flex-shrink-0 text-center px-4 py-3 lg:py-0 w-full lg:w-auto">
-                        <!-- Sets status (discrete) -->
-                        <div class="flex flex-col items-center space-y-0.5 flex-shrink-0">
-                            <span class="text-[9px] font-black text-slate-500 uppercase tracking-[0.15em]">SETS GLOBAL</span>
-                            <span id="scoreboard-sets" class="text-xs font-black text-slate-300 tracking-widest font-mono">
-                                ({{ marcador_inicial.sets_local }}) - ({{ marcador_inicial.sets_rival }})
-                            </span>
-                        </div>
-
-                        <!-- Digital Scoreboard current set points (Clean, flat & massive) -->
-                        <div class="flex items-center space-x-4 select-none flex-shrink-0">
-                            <!-- Local team points (Massive emerald digital) -->
-                            <div class="flex flex-col items-center min-w-0 max-w-[120px] lg:max-w-[160px]">
-                                <span id="score-local" class="text-4xl lg:text-5xl font-black font-mono text-emerald-400 tracking-tight leading-none min-w-[48px] text-center">{{ marcador_inicial.puntos_local|stringformat:"02d" }}</span>
-                                <span class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-1.5 truncate w-full text-center" title="{{ partido.equipo.nombre }}">{{ partido.equipo.nombre }}</span>
-                            </div>
-
-                            <!-- Colon divider -->
-                            <span class="text-slate-700 font-black font-mono text-3xl leading-none -mt-4">:</span>
-
-                            <!-- Rival team points (Massive rose digital) -->
-                            <div class="flex flex-col items-center min-w-0 max-w-[120px] lg:max-w-[160px]">
-                                <span id="score-rival" class="text-4xl lg:text-5xl font-black font-mono text-rose-500 tracking-tight leading-none min-w-[48px] text-center">{{ marcador_inicial.puntos_rival|stringformat:"02d" }}</span>
-                                <span class="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mt-1.5 truncate w-full text-center" title="{{ partido.rival }}">{{ partido.rival }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Bloque Derecho: Botones de Acción (Blindado) -->
-                    <div class="flex items-center justify-center lg:justify-end gap-3 flex-shrink-0 w-full lg:w-auto border-t lg:border-t-0 border-slate-800/80 pt-4 lg:pt-0">
-                        <!-- Toggle Switch Modo Scout -->
-                        <div class="flex items-center bg-[#090d16] p-1 rounded-2xl border border-slate-800 shadow-inner">
-                            <button id="btn-modo-rapido" 
-                                    onclick="cambiarModoScout('rapido')" 
-                                    class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 text-slate-400 hover:text-white">
-                                Rápido
-                            </button>
-                            <button id="btn-modo-avanzado" 
-                                    onclick="cambiarModoScout('avanzado')" 
-                                    class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 bg-blue-600 text-white shadow-md">
-                                Avanzado
-                            </button>
-                        </div>
-
-                        <!-- Finalizar Partido Button -->
-                        <button id="btn-finalizar-partido" 
-                                onclick="confirmarFinalizarPartido()" 
-                                class="flex items-center justify-center px-4 py-2.5 bg-rose-600/10 hover:bg-rose-600 border border-rose-500/20 hover:border-rose-500 rounded-2xl text-rose-400 hover:text-white font-black text-xs transition-all active:scale-95 shadow-lg uppercase tracking-wider" 
-                                title="Finalizar Partido">
-                            <i data-lucide="flag" class="w-3.5 h-3.5 mr-1.5"></i>
-                            <span>Finalizar Partido</span>
-                        </button>
-
-                        <!-- Desktop Settings button -->
-                        <button onclick="toggleModal('modal-config')" class="hidden lg:flex items-center justify-center p-3 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl text-slate-400 hover:text-white transition-all active:scale-95 shadow-lg" title="Ajustes Set">
-                            <i data-lucide="settings" class="w-4 h-4"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
             <!-- Avanzado wizard: 1) formación  2) calidades (vuelve a 1 tras registrar) -->
             <div id="avanzado-step-roster" class="space-y-3">
                 <div class="bg-[#121824] rounded-3xl p-4 md:p-6 border border-slate-800 shadow-xl space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                        <div>
-                            <h3 class="text-base font-semibold text-white">Elige jugadora</h3>
-                            <p class="text-xs text-slate-400 mt-0.5">Pulsa una zona o un líbero</p>
-                        </div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <div id="fase-badge" class="h-11 inline-flex items-center space-x-1.5 px-3.5 rounded-xl border text-xs font-semibold transition-all duration-300
-                                 bg-blue-500/10 border-blue-500/30 text-blue-400">
-                                <span id="fase-dot" class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
-                                <span id="fase-label">K1 — Recepción</span>
-                            </div>
-                            <div id="rot-badge" class="h-11 inline-flex items-center space-x-1 px-3.5 rounded-xl border
-                                 bg-slate-800/60 border-slate-700 text-slate-300 text-xs font-semibold">
-                                <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-slate-400"></i>
-                                <span id="rot-label">R1</span>
-                            </div>
-                            <button onclick="eliminarUltimo()" class="h-11 px-4 bg-rose-500/10 border border-rose-500/30 text-rose-400 text-sm font-semibold rounded-xl active:scale-95 transition-all inline-flex items-center hover:bg-rose-500/20">
-                                <i data-lucide="undo-2" class="w-4 h-4 mr-1.5"></i> Deshacer
-                            </button>
-                        </div>
+                    <div class="border-b border-slate-800 pb-3">
+                        <h3 class="text-base font-semibold text-white">Elige jugadora</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Pulsa una zona o un líbero</p>
                     </div>
                     <p id="avanzado-form-hint" class="text-[9px] font-bold text-amber-400/80 uppercase tracking-wider hidden"></p>
                     <div id="avanzado-court-grid" class="avanzado-field-grid max-w-3xl mx-auto"></div>
@@ -627,15 +548,10 @@
                             <p class="text-[9px] font-black text-slate-500 uppercase tracking-wider">2 · Acción</p>
                             <h3 id="avanzado-accion-title" class="text-base md:text-lg font-black text-emerald-300 uppercase tracking-wide truncate">—</h3>
                         </div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <button type="button" onclick="volverAvanzadoAFormacion()"
-                                    class="px-4 py-2.5 min-h-[2.75rem] border border-slate-600 text-slate-200 text-xs font-black rounded-xl active:scale-95 transition-all uppercase tracking-wider">
-                                ← Cambiar
-                            </button>
-                            <button onclick="eliminarUltimo()" class="px-4 py-2.5 min-h-[2.75rem] bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-black rounded-xl active:scale-95 transition-all flex items-center uppercase tracking-widest hover:bg-rose-500/20">
-                                <i data-lucide="undo-2" class="w-4 h-4 mr-2"></i> Deshacer
-                            </button>
-                        </div>
+                        <button type="button" onclick="volverAvanzadoAFormacion()"
+                                class="px-4 py-2.5 min-h-[2.75rem] border border-slate-600 text-slate-200 text-xs font-black rounded-xl active:scale-95 transition-all uppercase tracking-wider">
+                            ← Cambiar
+                        </button>
                     </div>
 
                     <div id="scout-actions-grid" class="scout-actions-grid-avanzado transition-all duration-300"></div>
@@ -900,7 +816,8 @@
 
         <!-- 2. PESTAÑA: [Game Play] -->
         <div id="rapido-gameplay-content" class="rapido-tab-content flex flex-col gap-2">
-            <!-- Marcador Superior Us / Them -->
+            <!-- Misma franja en Rápido y Avanzado. JS la mueve al modo activo. -->
+            <div id="scout-live-top" class="flex flex-col gap-2">
             <div class="flex-shrink-0 flex justify-between items-center bg-[#090d16] p-2.5 rounded-2xl border border-slate-800/80 shadow-lg text-center gap-2">
                 <div class="flex flex-col items-start gap-1 flex-shrink-0 min-w-[88px]">
                     <span id="gameplay-rot-indicator" class="inline-flex items-center px-2 py-0.5 rounded-md border text-[9px] font-black tracking-wider bg-amber-500/10 border-amber-500/30 text-amber-400 whitespace-nowrap">
@@ -947,6 +864,7 @@
                     <span>Saque</span>
                 </button>
             </div>
+            </div>
 
             <!-- Contenedor del Grid Dinámico de Zonas del Campo (Poblado por JS).
                  flex-shrink-0: tamaño natural siempre completo, incluida la fila
@@ -990,9 +908,10 @@
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- 4. PESTAÑA: [Score] -->
-        <div id="rapido-score-content" class="rapido-tab-content hidden space-y-6">
+    <!-- Marcador: fuera de los dos modos para que Rápido y Avanzado lo abran. -->
+    <div id="rapido-score-content" class="rapido-tab-content hidden space-y-6">
             <!-- Barra superior rápida -->
             <div class="flex justify-between items-center bg-[#090d16] p-4 rounded-2xl border border-slate-800 shadow-lg gap-2">
                 <button onclick="confirmarFinalSet()" class="px-6 py-3 bg-white text-black hover:bg-slate-200 font-black text-xs uppercase tracking-widest rounded-xl transition-all active:scale-95 shadow-md">
@@ -1034,7 +953,6 @@
                 </div>
             </div>
         </div>
-    </div>
 
     <!-- Paneles COMPARTIDOS entre Rápido y Avanzado (Ajustes / Archivos /
          Configuración): viven fuera de scout-rapido-container y
@@ -2761,8 +2679,8 @@
 
                         const saleJ = allJugadoras.find(x => String(x.id) === saleId);
                         const entraJ = allJugadoras.find(x => String(x.id) === entraId);
-                        const pL = document.getElementById('score-local')?.innerText || '?';
-                        const pR = document.getElementById('score-rival')?.innerText || '?';
+                        const pL = state.marcador ? state.marcador.local : '?';
+                        const pR = state.marcador ? state.marcador.rival : '?';
                         addParonEntry(
                             `🔄 Cambio: #${saleJ?.dorsal ?? '?'} → #${entraJ?.dorsal ?? '?'}`,
                             `${pL} - ${pR}`, 'cambio'
@@ -2781,8 +2699,8 @@
 
                         const saleJ = allJugadoras.find(x => String(x.id) === saleId);
                         const entraJ = allJugadoras.find(x => String(x.id) === entraId);
-                        const pL = document.getElementById('score-local')?.innerText || '?';
-                        const pR = document.getElementById('score-rival')?.innerText || '?';
+                        const pL = state.marcador ? state.marcador.local : '?';
+                        const pR = state.marcador ? state.marcador.rival : '?';
                         addParonEntry(
                             `🔄 Cambio: #${saleJ?.dorsal ?? '?'} → #${entraJ?.dorsal ?? '?'}`,
                             `${pL} - ${pR}`, 'cambio'
@@ -3779,21 +3697,6 @@
 
     // ── Indicador visual de fase ─────────────────────────────────────────
     function updateFaseIndicator() {
-        const badge  = document.getElementById('fase-badge');
-        const dot    = document.getElementById('fase-dot');
-        const label  = document.getElementById('fase-label');
-        if (!badge) return;
-
-        const cfg = {
-            'K0': { text: 'K0 — Saque',      base: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400', dotCls: 'bg-emerald-400' },
-            'K1': { text: 'K1 — Recepción',  base: 'bg-blue-500/10 border-blue-500/30 text-blue-400',          dotCls: 'bg-blue-400'    },
-            'K2': { text: 'K2 — Defensa',    base: 'bg-amber-500/10 border-amber-500/30 text-amber-400',       dotCls: 'bg-amber-400'   },
-        };
-        const c = cfg[state.fase_actual] || cfg['K1'];
-        badge.className = `flex items-center space-x-1.5 px-3 py-1 rounded-lg border text-[9px] font-black uppercase tracking-widest transition-all duration-300 ${c.base}`;
-        label.textContent = c.text;
-        dot.className = `w-1.5 h-1.5 rounded-full animate-pulse ${c.dotCls}`;
-
         updateGameplayFaseIndicator();
     }
     // ── Indicador visual de rotación R1-R6 ────────────────────────────────
@@ -5305,14 +5208,14 @@
     }
 
     function lockGameplayUI() {
-        ['scout-actions-grid', 'scout-opponent-grid', 'rapido-gameplay-content', 'rapido-score-content'].forEach(id => {
+        ['scout-actions-grid', 'scout-opponent-grid', 'rapido-gameplay-content', 'rapido-avjuego-content', 'rapido-score-content'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.classList.add('pointer-events-none', 'opacity-30');
         });
     }
 
     function unlockGameplayUI() {
-        ['scout-actions-grid', 'scout-opponent-grid', 'rapido-gameplay-content', 'rapido-score-content'].forEach(id => {
+        ['scout-actions-grid', 'scout-opponent-grid', 'rapido-gameplay-content', 'rapido-avjuego-content', 'rapido-score-content'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.classList.remove('pointer-events-none', 'opacity-30');
         });
@@ -5398,13 +5301,9 @@
         state.set_finished = false;
         state.set_modal_suppressed = false;
 
-        const scoreLocal = document.getElementById('score-local');
-        const scoreRival = document.getElementById('score-rival');
-        if (scoreLocal) scoreLocal.innerText = '00';
-        if (scoreRival) scoreRival.innerText = '00';
         state.marcador.local = 0;
         state.marcador.rival = 0;
-        persistMarcadorCache();
+        updateUIMarcador();
         unlockGameplayUI();
         // ─────────────────────────────────────────────────
 
@@ -5436,8 +5335,8 @@
     }
 
     function registrarTimeout() {
-        const pL = document.getElementById('score-local')?.innerText || '?';
-        const pR = document.getElementById('score-rival')?.innerText || '?';
+        const pL = state.marcador ? state.marcador.local : '?';
+        const pR = state.marcador ? state.marcador.rival : '?';
         addParonEntry('⏸️ Tiempo Muerto', `${pL} - ${pR}`, 'timeout');
         showToast('⏸️ T.M. registrado');
     }
@@ -6368,6 +6267,15 @@
         }
     }
 
+    function colocarFranjaScout() {
+        const bar = document.getElementById('scout-live-top');
+        if (!bar) return;
+        const dest = document.getElementById(
+            state.modo_scout === 'rapido' ? 'rapido-gameplay-content' : 'rapido-avjuego-content'
+        );
+        if (dest && bar.parentElement !== dest) dest.prepend(bar);
+    }
+
     function cambiarModoScout(modo) {
         state.modo_scout = modo;
         localStorage.setItem(`voley_modo_scout_${state.partido_id}`, modo);
@@ -6375,6 +6283,7 @@
         const containerAvanzado = document.getElementById('scout-avanzado-container');
         const containerRapido = document.getElementById('scout-rapido-container');
         syncModoScoutButtons(modo);
+        colocarFranjaScout();
 
         if (modo === 'rapido') {
             if (containerAvanzado) containerAvanzado.classList.add('hidden');
@@ -6414,6 +6323,9 @@
                 : 'rapido-tab-btn text-[10px] md:text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all px-3 py-1 rounded-full text-neutral-300 hover:text-white';
         });
 
+        if (tabName === 'gameplay' || tabName === 'avjuego') {
+            colocarFranjaScout();
+        }
         if (tabName === 'gameplay') {
             renderGameplayGrid();
         }
@@ -7693,7 +7605,7 @@
         state.liberoExcluidoPorSaqueCentral = false;
         updateFaseIndicator();
         renderBotonerasAcciones();
-        renderGameplayGrid();
+        refreshModoCourtUI();
         renderServePossessionUI();
         if (cambia) showToast("🔄 Posesión del saque cambiada");
     }

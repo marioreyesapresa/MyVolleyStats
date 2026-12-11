@@ -1044,6 +1044,11 @@ class FlujoCompletoPartidoTests(TestCase):
     def test_modo_partido_con_historial_renderiza_ok(self):
         response = self.client.get(reverse('stats_app:modo_partido', args=[self.partido.pk]))
         self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertEqual(html.count('id="scout-live-top"'), 1)
+        self.assertEqual(html.count("switchRapidoTab('score')"), 2)
+        self.assertIn('irASustituirDesdeScout()', html)
+        self.assertIn('>Sustituir<', html)
 
     def test_obtener_stats_set_con_datos_reales_devuelve_metricas_completas(self):
         response = self.client.post(
